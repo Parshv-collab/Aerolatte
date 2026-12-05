@@ -95,7 +95,7 @@ export function pages(opts) {
       const t = ui[el.dataset.ta];
       if (t != null) el.setAttribute('aria-label', t);
     }
-    for (const el of document.querySelectorAll('a[data-p]')) el.setAttribute('href', prefix(lg) + el.dataset.p);
+    for (const el of document.querySelectorAll('a[data-p]')) el.setAttribute('href', BASE + prefix(lg) + el.dataset.p);
     for (const el of document.querySelectorAll('a[data-h]')) el.setAttribute('href', ui[el.dataset.h]);
     const eq = document.getElementById('eq');
     if (eq) eq.setAttribute('aria-label', eq.getAttribute('aria-pressed') === 'true' ? ui.unmute : ui.mute);
