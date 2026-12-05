@@ -28,26 +28,26 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Aerolattee","url":"https://aerolattee.com/","email":"hello@aerolattee.com","description":"A creative and engineering studio crafting bold digital products, brand identities, web platforms, and AI-driven experiences."}</script>
 <meta name="description" content="Brand identity, product design, web platforms, and AI systems. One dedicated studio from concept to launch and beyond.">
 <meta name="theme-color" content="#0a0a0b">
-<link rel="icon" type="image/png" href="/assets/img/favicon.png">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./assets/img/favicon.png">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png">
 <script defer src="https://getmair.com/analytics/umami/script.js" data-website-id="80b18421-7d52-4d70-89ff-aaa349a06edc" data-domains="sponge.com.ua,www.sponge.com.ua"></script><script async src="https://www.googletagmanager.com/gtag/js?id=G-9MG6PPLP3K"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-9MG6PPLP3K');</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/wixmadefortext-cyrillic.woff2">
 <!-- sponge.com.ua: the creature first screen (sponge-creature/README.md). The
      profile is chosen here, before anything else loads, so the model request
      leaves first instead of queueing behind the scripts that will use it. -->
-<link rel="preload" as="image" type="image/webp" href="../assets/creature/img/backdrop.webp">
-<script>(function(){var n=navigator,l=innerWidth<900||(n.deviceMemory&&n.deviceMemory<4)||(n.connection&&n.connection.saveData),k=document.createElement('link');k.rel='preload';k.as='fetch';k.crossOrigin='anonymous';k.href='/assets/creature/v23/model/creature-'+(l?'lo':'hi')+'.glb';document.head.appendChild(k);document.documentElement.classList.add('js')})();</script>
-<script type="importmap">{"imports":{"three":"/assets/creature/three-r180/three.module.js","three/addons/":"/assets/creature/three-r180/addons/"}}</script>
+<link rel="preload" as="image" type="image/webp" href="./assets/creature/img/backdrop.webp">
+<script>(function(){var n=navigator,l=innerWidth<900||(n.deviceMemory&&n.deviceMemory<4)||(n.connection&&n.connection.saveData),k=document.createElement('link');k.rel='preload';k.as='fetch';k.crossOrigin='anonymous';k.href='./assets/creature/v23/model/creature-'+(l?'lo':'hi')+'.glb';document.head.appendChild(k);document.documentElement.classList.add('js')})();</script>
+<script type="importmap">{"imports":{"three":"./assets/creature/three-r180/three.module.js","three/addons/":"./assets/creature/three-r180/addons/"}}</script>
 <script type="module">
-import { boot } from '/assets/creature/v23/gate.js';
+import { boot } from './assets/creature/v23/gate.js';
 boot({
   root: document.getElementById('root'),
-  models: { hi: '/assets/creature/v23/model/creature-hi.glb', lo: '/assets/creature/v23/model/creature-lo.glb' },
-  backdrop: '/assets/creature/img/backdrop.webp',
-  audio: '/assets/creature/audio/',
-  grain: '/assets/creature/img/grain.png',
-  pages: '/assets/creature/v23/pages-',
+  models: { hi: './assets/creature/v23/model/creature-hi.glb', lo: './assets/creature/v23/model/creature-lo.glb' },
+  backdrop: './assets/creature/img/backdrop.webp',
+  audio: './assets/creature/audio/',
+  grain: './assets/creature/img/grain.png',
+  pages: './assets/creature/v23/pages-',
 });
 </script>
 
@@ -453,7 +453,7 @@ html.is-explore #root{pointer-events:auto}
   <button type="button" class="bl" id="explore-preview-close"><span class="bl-text"><span>Close &times;</span><span aria-hidden="true">Close &times;</span></span></button>
   <iframe id="explore-preview-frame" title="Sample site preview"></iframe>
 </div>
-<script src="../assets/js/lenis.min.js"></script>
+<script src="./assets/js/lenis.min.js"></script>
 <script>
 // The scene paints its first frame before its canvas joins #root; fade in then.
 (function(){var r=document.getElementById('root');

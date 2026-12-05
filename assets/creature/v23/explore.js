@@ -39,7 +39,7 @@ export const TUNING = {
   MONITOR: {
     // Flip to true (or pass ?glb=1) when /assets/monitor/crt.glb is supplied
     useCustomGlb: false,
-    glbUrl: '/assets/monitor/crt.glb',
+    glbUrl: './assets/monitor/crt.glb',
     bodyColor: 0xdcd7cd,
     roughness: 0.48,
     clearcoat: 0.22,
