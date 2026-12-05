@@ -76,10 +76,23 @@ body{background:radial-gradient(70% 60% at 72% 30%,#4a0606 0%,#1a0304 45%,#0a0a0
 #root canvas{display:block;width:100%;height:100%}
 .first{position:relative}
 /* Toning only where the text stands, never a veil over the whole frame. */
-.first::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(62% 58% at 0% 100%,rgba(10,10,11,.8),rgba(10,10,11,0) 72%)}
-main{align-items:flex-start;text-align:left;justify-content:flex-end;gap:clamp(18px,3vh,28px);padding-bottom:clamp(10px,4vh,40px)}
+.first::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(66% 64% at 0% 100%,rgba(10,10,11,.88),rgba(10,10,11,0) 74%)}
+main{align-items:flex-start;text-align:left;justify-content:flex-end;gap:clamp(14px,2.2vh,22px);padding-bottom:clamp(10px,4vh,40px);max-width:560px}
 .logo{width:clamp(190px,22vw,340px)}
-.who{max-width:24em;font-size:clamp(15px,1.2vw,18px);color:rgba(255,255,255,.84)}
+.hero-status{display:inline-flex;align-items:center;gap:9px;padding:6px 13px;border-radius:999px;font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.78);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px)}
+.hero-dot{width:6px;height:6px;border-radius:50%;background:#f13f3a;box-shadow:0 0 8px rgba(241,63,58,.9);animation:pulseDot 2.4s ease-in-out infinite}
+@keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
+.hero-title{font-family:'Montserrat',sans-serif;font-weight:800;font-size:clamp(28px,3.3vw,52px);line-height:1.02;letter-spacing:-.025em;color:#fff;max-width:14ch;text-wrap:balance}
+.who{max-width:30em;font-size:clamp(14.5px,1.15vw,17px);color:rgba(255,255,255,.76)}
+.hero-caps{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.hero-cap{position:relative;display:inline-flex;align-items:center;padding:7px 13px;border-radius:999px;font-size:12px;letter-spacing:.03em;color:rgba(255,255,255,.78);text-decoration:none;background:rgba(255,255,255,.03);transition:color .25s,background .25s,transform .35s var(--e-travel)}
+.hero-cap::before{content:'';position:absolute;inset:0;border:1px solid rgba(255,255,255,.45);border-radius:inherit;-webkit-mask:var(--grain) 0 0/256px;mask:var(--grain) 0 0/256px;pointer-events:none;transition:border-color .25s}
+.hero-cap:hover{color:#fff;background:rgba(255,255,255,.1);transform:translateY(-1px)}
+.hero-cap:hover::before{border-color:#fff}
+.scene-hint{position:absolute;z-index:1;left:50%;bottom:clamp(16px,2.4vh,26px);transform:translateX(-50%);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.32);pointer-events:none;white-space:nowrap;transition:opacity 1s var(--e-fade)}
+html.js .scene-hint{opacity:0}
+html.is-in .scene-hint{opacity:1;transition-delay:.9s}
+html.panel-open .scene-hint{opacity:0!important}
 /* The licence line: required by CC BY, kept as quiet as it can be and still be
    read (owner, 29.10.2026: "less noticeable"); it comes up under the pointer. */
 .credit{position:absolute;z-index:1;right:clamp(24px,5vw,64px);bottom:clamp(10px,1.8vh,18px);margin:0;font-size:9.5px;line-height:1.4;letter-spacing:.03em;color:rgba(255,255,255,.2);transition:color .4s ease}
@@ -87,7 +100,11 @@ main{align-items:flex-start;text-align:left;justify-content:flex-end;gap:clamp(1
 .credit a{color:inherit;text-underline-offset:2px}
 .credit a:hover{color:#fff}
 @media (max-width:700px){
-  main{padding-bottom:30px}
+  main{padding-bottom:54px;gap:12px}
+  .hero-title{font-size:clamp(26px,7.6vw,36px)}
+  .hero-caps{gap:6px}
+  .hero-cap{font-size:11.5px;padding:6px 11px}
+  .scene-hint{display:none}
   .credit{right:auto;left:clamp(24px,5vw,64px);bottom:10px}
 }
 
@@ -139,10 +156,12 @@ html.js .first::before{translate:none}
 html.is-in .credit,html.is-in .first::before{opacity:1;translate:0 0}
 /* A touch of transparency on the text (owner, 29.10.2026), so it sits in the
    scene rather than on it. */
-html.is-in main>*{opacity:.86;translate:0 0}
-html.is-in main>:nth-child(2){transition-delay:.16s}
-html.is-in main>:nth-child(3){transition-delay:.32s}
-html.is-in main>:nth-child(4){transition-delay:.48s}
+html.is-in main>*{opacity:.92;translate:0 0}
+html.is-in main>:nth-child(2){transition-delay:.12s}
+html.is-in main>:nth-child(3){transition-delay:.22s}
+html.is-in main>:nth-child(4){transition-delay:.32s}
+html.is-in main>:nth-child(5){transition-delay:.42s}
+html.is-in main>:nth-child(6){transition-delay:.52s}
 html.js .credit{translate:0 24px}
 html.is-in .credit{translate:none}
 /* The way to the work: the gate's grain button, under the address. */
@@ -373,10 +392,19 @@ html.panel-open.on-order .nx-aside{opacity:1;visibility:visible;translate:none;t
 <aside class="nx-aside" aria-hidden="true"><p class="pg-label" data-t="nx_h">What happens next</p><ol class="nx-steps"><li><b>1</b><span data-t="nx_1">A confirmation email from Aerolattee arrives in your inbox.</span></li><li><b>2</b><span data-t="nx_2">We connect with you to discuss your requirements and timeline.</span></li><li><b>3</b><span data-t="nx_3">We build, iterate, and launch your site, app, or AI solution.</span></li></ol></aside>
 <div class="first">
 <main>
+<div class="hero-status"><span class="hero-dot" aria-hidden="true"></span><span>Digital Product Studio &middot; Open for Q4 / Q1</span></div>
+<h1 class="hero-title">We build bold products, brands &amp; AI systems.</h1>
 <p class="who" data-t="who">A creative &amp; engineering studio crafting bold digital products, brand identities, web platforms, and AI-driven experiences.</p>
+<div class="hero-caps" aria-label="Core capabilities">
+<a class="hero-cap" href="/services/branding/" data-p="/services/branding/" data-nav>Brand Identity</a>
+<a class="hero-cap" href="/services/website-development/" data-p="/services/website-development/" data-nav>Web Platforms</a>
+<a class="hero-cap" href="/services/ai-integration/" data-p="/services/ai-integration/" data-nav>AI Systems</a>
+<a class="hero-cap" href="/services/motion-3d/" data-p="/services/motion-3d/" data-nav>Motion &amp; 3D</a>
+</div>
+<div class="home-acts"><button type="button" class="bl bl--folio" data-about data-t="more"><span class="bl-text"><span>Explore studio</span><span aria-hidden="true">Explore studio</span></span></button><a class="bl bl--quiet" href="/contact/" data-p="/contact/" data-nav><span class="bl-text"><span>Start a project</span><span aria-hidden="true">Start a project</span></span></a></div>
 <a class="mail" href="mailto:hello@aerolattee.com">hello@aerolattee.com</a>
-<div class="home-acts"><button type="button" class="bl bl--folio" data-about data-t="more"><span class="bl-text"><span>Explore studio</span><span aria-hidden="true">Explore studio</span></span></button></div>
 </main>
+<p class="scene-hint" aria-hidden="true">Move cursor to stir the mist</p>
 <p class="credit"><span data-t="model">3D model</span> <a href="https://sketchfab.com/3d-models/creature-monster-3d-by-oscar-creativo-03bff460ebdc4103b42a14d56131db78" target="_blank" rel="noopener">«Creature»</a> — Oscar Creativo, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="license noopener">CC BY 4.0</a></p>
 
 </div>

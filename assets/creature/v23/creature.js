@@ -107,42 +107,48 @@ const FOG_FRAG = /* glsl */ `
   uniform sampler2D uFlow;
   uniform vec2 uRes;
   varying vec2 vUv;
-  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-    return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-  float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a*n(p); p = p*2.03 + 17.1; a *= 0.5; } return s; }
+  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+  float n(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x),
+               mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  const mat2 ROT = mat2(0.80, -0.60, 0.60, 0.80);
+  float fbm(vec2 p){
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 6; i++){
+      s += a * n(p);
+      p = ROT * p * 2.04 + vec2(17.1, 31.7);
+      a *= 0.5;
+    }
+    return s;
+  }
   void main() {
-    // The noise is laid out by the layer's own proportions: with a fixed 2.6×1.5
-    // a tall phone frame squeezed the fog sideways (owner, 29.10.2026).
-    vec2 sc = vec2(1.5 * uAspect, 1.5);
+    vec2 sc = vec2(1.65 * uAspect, 1.65);
     vec2 p = vUv * sc + uSeed;
-    // Water (front layers only, fluid.js): the fog is read from where the
-    // flow has carried it from — pushed aside, swirled, and running back as
-    // the displacement relaxes. Nothing is erased (owner, 29.10.2026).
     float moved = 0.0;
     if (uFront > 0.5) {
-      // Read smoothed over a few cells of the 128 grid and capped: a raw read
-      // of a sharp field folded the fog onto itself in saw-toothed bands
-      // under a fast hand (owner, 29.10.2026: "the fog goes zigzag").
-      vec2 fu = gl_FragCoord.xy / uRes, o = vec2(1.6 / 128.0);
+      vec2 fu = gl_FragCoord.xy / uRes, o = vec2(2.0 / 128.0);
       vec2 D = texture2D(uFlow, fu).xy * 0.36
         + (texture2D(uFlow, fu + vec2(o.x, 0.0)).xy + texture2D(uFlow, fu - vec2(o.x, 0.0)).xy
          + texture2D(uFlow, fu + vec2(0.0, o.y)).xy + texture2D(uFlow, fu - vec2(0.0, o.y)).xy) * 0.16;
       float dl = length(D);
-      D *= min(1.0, 0.045 / max(dl, 1e-5));
-      p -= D * sc * 2.3;
+      D *= min(1.0, 0.038 / max(dl, 1e-5));
+      p -= D * sc * 1.9;
       moved = length(D);
     }
     float t = uTime * uDrift;
-    vec2 q = vec2(fbm(p + vec2(t * 0.6, t * 0.15)), fbm(p + vec2(-t * 0.45, 3.1 + t * 0.2)));
-    float d = fbm(p + 1.9 * q + vec2(t * 1.3, -t * 0.25));
-    // Back: veils over the whole frame, heavier low. Front: wisps that rise
-    // from the bottom edge and are gone by the middle of the frame.
-    float back = smoothstep(0.24, 0.64, d) * mix(1.0, 0.78, smoothstep(0.25, 0.95, vUv.y));
-    float front = smoothstep(0.24, 0.62, d) * smoothstep(0.96, 0.10, vUv.y);
-    float a = mix(back, front, uFront) * uAlpha * (1.0 - min(0.2, moved * 1.5));
-    // Lit from the glow: towards the upper right the fog takes its red.
-    vec3 col = mix(uColor, uLit, smoothstep(0.2, 1.1, vUv.x * 0.7 + vUv.y * 0.5) * d);
+    vec2 q = vec2(fbm(p + vec2(t * 0.55, t * 0.12)), fbm(p + vec2(-t * 0.4, 3.1 + t * 0.18)));
+    float d = fbm(p + 1.85 * q + vec2(t * 1.15, -t * 0.22));
+    // Fine wispy filaments so the mist never reads as flat low-res blobs.
+    float wisp = fbm(p * 2.3 - 1.4 * q + vec2(t * 0.8, t * 0.35));
+    float density = mix(d, d * 0.65 + wisp * 0.45, uFront);
+    float back = smoothstep(0.26, 0.70, density) * mix(1.0, 0.72, smoothstep(0.22, 0.95, vUv.y));
+    float front = pow(smoothstep(0.34, 0.78, density), 1.35) * smoothstep(0.66, 0.02, vUv.y);
+    float a = mix(back, front, uFront) * uAlpha * (1.0 - min(0.28, moved * 2.2));
+    float lightMix = smoothstep(0.18, 1.05, vUv.x * 0.7 + vUv.y * 0.45) * density;
+    vec3 col = mix(uColor, uLit, lightMix);
     gl_FragColor = vec4(col, a);
   }`;
 
@@ -426,9 +432,9 @@ export async function mount(root, opts) {
   // billows, and a faster drift so the movement itself reads.
   // The far layer much the stronger (owner, 29.10.2026): it is what parts
   // the creature from the ruins.
-  const fogBack = fogLayer({ alpha: 1.0, color: 0x8a3a31, lit: 0xf8927a, seed: 3.1, front: false, drift: 0.075 });
-  // Front: "a little more" (owner, 29.10.2026) — denser, higher up the frame.
-  const fogFront = fogLayer({ alpha: 1.0, color: 0x84463e, lit: 0xe8947c, seed: 7.7, front: true, drift: 0.12 });
+  const fogBack = fogLayer({ alpha: 0.78, color: 0x451412, lit: 0xdf644a, seed: 3.1, front: false, drift: 0.065 });
+  // Front: subtle, rich ember-lit mist low in the frame so the creature stays crisp.
+  const fogFront = fogLayer({ alpha: 0.28, color: 0x2a0e0d, lit: 0xc2543e, seed: 7.7, front: true, drift: 0.095 });
   const fogs = [fogBack, fogFront];
   scene.add(...fogs);
   const sparks = embers(light ? 90 : 170);
@@ -459,7 +465,7 @@ export async function mount(root, opts) {
   let veil = null;
   if (opts.veil) {
     veil = new THREE.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: true });
-    veil.setPixelRatio(0.5);
+    veil.setPixelRatio(Math.min(devicePixelRatio, 1));
     veil.setClearColor(0x000000, 0);
     veil.outputColorSpace = THREE.LinearSRGBColorSpace;
     const raw = (hex) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
@@ -467,10 +473,10 @@ export async function mount(root, opts) {
       transparent: true,
       depthTest: false,
       uniforms: {
-        uTime: { value: 0 }, uAlpha: { value: opts.veil.alpha ?? 0.5 }, uSeed: { value: 11.3 },
-        uFront: { value: 1 }, uDrift: { value: 0.1 }, uAspect: { value: 1.73 },
+        uTime: { value: 0 }, uAlpha: { value: opts.veil.alpha ?? 0.2 }, uSeed: { value: 11.3 },
+        uFront: { value: 1 }, uDrift: { value: 0.085 }, uAspect: { value: 1.73 },
         uFlow: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
-        uColor: { value: raw(0x7a3e36) }, uLit: { value: raw(0xd8907a) },
+        uColor: { value: raw(0x260c0c) }, uLit: { value: raw(0xb44c3a) },
       },
       vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: FOG_FRAG.replace('gl_FragColor = vec4(col, a);', 'gl_FragColor = vec4(col * a, a);'),

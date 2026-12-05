@@ -223,7 +223,7 @@ export function boot(opts) {
     watch: document.querySelector('.first'),
     // Fog over the text: a layer above it, see creature.js.
     // ?noveil: without it — for checking a symptom on someone else's screen.
-    veil: new URLSearchParams(location.search).has('noveil') ? null : { parent: document.body, alpha: 0.6 },
+    veil: new URLSearchParams(location.search).has('noveil') ? null : { parent: document.body, alpha: 0.18 },
     roarLevel: () => (snd ? snd.roarLevel() : 0),
     onProgress(p) { loaded = p; },
     onEntered() {
