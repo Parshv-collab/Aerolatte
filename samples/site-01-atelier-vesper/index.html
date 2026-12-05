@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atelier Vesper — Architectural Lighting · Milan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F6F2EC; --surface: #EAE2D6; --ink: #181615; --muted: #6B645C;
+      --accent: #C85A32; --accent-ink: #FFFFFF; --line: rgba(24,22,21,0.14);
+      --font-display: 'Cormorant Garamond', Georgia, serif; --font-sans: 'Plus Jakarta Sans', sans-serif;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--bg); color: var(--ink); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+    body { font-family: var(--font-sans); background: var(--bg); color: var(--ink); line-height: 1.6; overflow-x: clip; }
+    img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+    .eyebrow { font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+    .back-pill { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; transition: 0.25s; }
+    .back-pill:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+    .btn-accent { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.76rem; letter-spacing: 0.1em; text-transform: uppercase; transition: transform 0.25s var(--ease); }
+    .btn-accent:hover { transform: translateY(-2px); }
+    [data-reveal] { opacity: 0; transform: translateY(24px); transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); }
+    [data-reveal].is-visible { opacity: 1; transform: translateY(0); }
+
+    /* Shared Pro Inquiry & Footer & Modal */
+    .pro-inquiry { padding: clamp(56px, 8vw, 110px) 4vw; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: start; }
+    .pro-inquiry h2 { font-family: var(--font-display); font-size: clamp(2.2rem, 4.5vw, 3.8rem); font-weight: 400; line-height: 1.02; margin: 12px 0 16px; }
+    .pro-form { display: grid; gap: 18px; }
+    .pro-field { display: flex; flex-direction: column; gap: 6px; }
+    .pro-field label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .pro-field input, .pro-field select { background: transparent; border: none; border-bottom: 1px solid var(--line); padding: 11px 0; color: var(--ink); font: inherit; outline: none; }
+    .pro-field input:focus, .pro-field select:focus { border-bottom-color: var(--accent); }
+    .pro-status { font-size: 0.88rem; color: var(--accent); min-height: 1.3em; }
+    .pro-footer { padding: 48px 4vw 32px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 24px; align-items: end; font-size: 0.86rem; color: var(--muted); }
+    .pro-footer strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 1.4rem; font-weight: 400; margin-bottom: 6px; }
+    .pro-modal { position: fixed; inset: 0; z-index: 950; background: rgba(10,10,10,0.65); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 24px; }
+    .pro-modal.is-open { display: flex; }
+    .pro-modal__card { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; max-width: 740px; width: 100%; overflow: hidden; display: grid; grid-template-columns: 1fr 1.1fr; }
+    .pro-modal__img { min-height: 300px; }
+    .pro-modal__body { padding: 32px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+    @media(max-width:860px) { .pro-inquiry { grid-template-columns: 1fr; } .pro-footer { grid-template-columns: 1fr; } .pro-modal__card { grid-template-columns: 1fr; } }
+    
+    .topbar { display:flex; justify-content:space-between; align-items:center; padding:18px 4vw; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:50; background:rgba(246,242,236,0.92); backdrop-filter:blur(10px); }
+    .nav-links { display:flex; gap:24px; align-items:center; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.08em; }
+    .split-hero { display:grid; grid-template-columns:1fr 1fr; min-height:90vh; }
+    .split-hero__left { position:sticky; top:65px; height:calc(100vh - 65px); overflow:hidden; }
+    .split-hero__right { padding:7vw 5vw; display:flex; flex-direction:column; justify-content:space-between; gap:40px; }
+    .split-hero h1 { font-family:var(--font-display); font-size:clamp(3.2rem,6vw,5.8rem); font-weight:400; line-height:0.95; }
+    .halo-stage { position:relative; height:170vh; background:#181615; color:#F6F2EC; }
+    .halo-sticky { position:sticky; top:0; height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; text-align:center; padding:24px; }
+    .halo-ring { position:absolute; border-radius:50%; border:1px solid rgba(200,90,50,0.45); pointer-events:none; }
+    .halo-core { width:18px; height:18px; border-radius:50%; background:var(--accent); box-shadow:0 0 60px 18px rgba(200,90,50,0.55); margin-bottom:28px; }
+    .halo-title { font-family:var(--font-display); font-size:clamp(2.6rem,7vw,6.5rem); font-weight:400; position:relative; z-index:2; }
+    .marquee-wrap { overflow:hidden; border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:20px 0; background:var(--surface); }
+    .marquee-track { display:flex; gap:48px; white-space:nowrap; font-family:var(--font-display); font-size:clamp(1.8rem,3.5vw,3rem); animation:marquee 24s linear infinite; }
+    @keyframes marquee { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+    .bento { padding:6vw 4vw; display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+    .bento-card { background:var(--surface); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+    .bento-card--wide { grid-column:span 2; }
+    .bento-card img { height:320px; transition:transform 0.7s var(--ease); }
+    .bento-card:hover img { transform:scale(1.04); }
+    .bento-card__body { padding:22px; display:flex; justify-content:space-between; align-items:baseline; }
+    .bento-card h3 { font-family:var(--font-display); font-size:1.7rem; font-weight:400; }
+    @media(max-width:860px){ .nav-links a:not(.btn-accent){display:none;} .split-hero{grid-template-columns:1fr;} .split-hero__left{position:relative;top:0;height:55vh;} .bento{grid-template-columns:1fr;} .bento-card--wide{grid-column:span 1;} }
+    
+  
+    .site-topbar { display:flex; justify-content:space-between; align-items:center; padding:16px 4vw; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:80; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(12px); min-height:66px; }
+    .site-brand { font-family:var(--font-display, var(--fd)); font-size:1.35rem; font-weight:400; letter-spacing:0.03em; white-space:nowrap; }
+    .site-nav { display:flex; gap:22px; align-items:center; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.09em; flex-wrap:wrap; }
+    .site-nav a { transition:color 0.2s ease; white-space:nowrap; }
+    .site-nav a:hover, .site-nav a.is-cur { color:var(--accent); font-weight:600; }
+    .site-nav .back-pill { font-size:0.7rem; letter-spacing:0.12em; border:1px solid var(--line); padding:6px 13px; border-radius:999px; color:var(--ink); font-weight:400; }
+    .site-nav .back-pill:hover { border-color:var(--ink); background:var(--ink); color:var(--bg); }
+    .site-nav .nav-cta { padding:8px 18px; border-radius:999px; background:var(--accent); color:var(--accent-ink); font-size:0.72rem; letter-spacing:0.1em; font-weight:500; }
+    .site-nav .nav-cta:hover { color:var(--accent-ink); opacity:0.9; }
+    @media(max-width:860px) { .site-nav a:not(.back-pill):not(.nav-cta):not(.is-cur) { display:none; } }
+
+  </style>
+</head>
+<body>
+
+  <header class="site-topbar">
+    <a href="./index.html" class="site-brand">ATELIER VESPER</a>
+    <nav class="site-nav">
+      <a href="./index.html" class="is-cur">Home</a>
+      <a href="./collection.html">Luminaires</a>
+      <a href="./about.html">About</a>
+      <a href="./contact.html">Contact</a>
+      <a href="./contact.html" class="nav-cta">Trade Dossier</a>
+    </nav>
+  </header>
+
+  <section class="split-hero">
+    <div class="split-hero__left"><img src="../assets/interior-01.jpg" alt="Atelier Vesper"></div>
+    <div class="split-hero__right">
+      <p class="eyebrow">01 · Via Solferino 18, Milano</p>
+      <div>
+        <h1>Light sculpted in spun brass &amp; alabaster.</h1>
+        <p style="margin-top:24px;color:var(--muted);max-width:44ch;">Founded in Milan's Brera district, Atelier Vesper casts solid unlacquered bronze and Aragon alabaster into architectural luminaires that patina gracefully over decades.</p>
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:24px;display:flex;justify-content:space-between;">
+        <span class="eyebrow">CRI 97+ Warm Dim</span>
+        <span class="eyebrow">Lead Time · 6 Weeks</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="halo-stage" id="haloStage">
+    <div class="halo-sticky">
+      <div class="halo-ring" style="width:240px;height:240px;"></div>
+      <div class="halo-ring" style="width:420px;height:420px;"></div>
+      <div class="halo-ring" style="width:620px;height:620px;"></div>
+      <div class="halo-core" id="haloCore"></div>
+      <p class="eyebrow" style="color:#C85A32;margin-bottom:12px;">Scroll-Linked Kelvin Study</p>
+      <h2 class="halo-title" id="haloText">2700K Warmth</h2>
+    </div>
+  </section>
+
+  <div class="marquee-wrap">
+    <div class="marquee-track">
+      <span>Solstice Pendant</span><span>·</span><span>Alabaster Sconce II</span><span>·</span><span>Monolith Floor</span><span>·</span><span>Vesper Torchiere</span><span>·</span>
+      <span>Solstice Pendant</span><span>·</span><span>Alabaster Sconce II</span><span>·</span><span>Monolith Floor</span><span>·</span><span>Vesper Torchiere</span><span>·</span>
+    </div>
+  </div>
+
+  <section class="bento" id="bento">
+    <article class="bento-card bento-card--wide" data-reveal data-modal-title="Solstice Pendant" data-modal-meta="Spun Brass · €1,450" data-modal-desc="Diameter 58 cm · Recessed warm-dim LED core (2700K–1800K) · Hand-waxed unlacquered Lombardy brass.">
+      <img src="../assets/interior-02.jpg" alt="Solstice Pendant">
+      <div class="bento-card__body"><h3>01 · Solstice Pendant</h3><span class="eyebrow">Spun Brass · €1,450</span></div>
+    </article>
+    <article class="bento-card" data-reveal data-modal-title="Alabaster Sconce II" data-modal-meta="Aragon Stone · €890" data-modal-desc="Height 34 cm · Carved from a single block of veined alabaster · IP44 rated for bath & gallery.">
+      <img src="../assets/craft-01.jpg" alt="Alabaster Sconce">
+      <div class="bento-card__body"><h3>02 · Alabaster II</h3><span class="eyebrow">€890</span></div>
+    </article>
+    <article class="bento-card" data-reveal data-modal-title="Monolith Floor" data-modal-meta="Volcanic Basalt · €2,200" data-modal-desc="Height 168 cm · Foot-cast basalt plinth with custom Belgian raw linen shade and rotary brass dimmer.">
+      <img src="../assets/arch-02.jpg" alt="Monolith Floor">
+      <div class="bento-card__body"><h3>03 · Monolith</h3><span class="eyebrow">€2,200</span></div>
+    </article>
+    <article class="bento-card bento-card--wide" data-reveal data-modal-title="Vesper Torchiere" data-modal-meta="Cast Bronze · €1,180" data-modal-desc="Height 42 cm · 2200K warm-filament core engineered for libraries and bedside reading without glare.">
+      <img src="../assets/studio-01.jpg" alt="Vesper Torchiere">
+      <div class="bento-card__body"><h3>04 · Vesper Torchiere</h3><span class="eyebrow">Cast Bronze · €1,180</span></div>
+    </article>
+  </section>
+
+  <section id="inquire" class="pro-inquiry">
+    <div data-reveal>
+      <p class="eyebrow">Direct Concierge</p>
+      <h2>Request a Trade Dossier</h2>
+      <p style="color:var(--muted);max-width:44ch;">We partner with architects, interior studios, and private collectors worldwide. Receive CAD files, finish samples, and lead times.</p>
+      <div style="margin-top:24px;display:flex;gap:24px;flex-wrap:wrap;" class="eyebrow">
+        <span>studio@ateliervesper.it</span>
+        <span>+39 02 9475 8120</span>
+      </div>
+    </div>
+    <form class="pro-form" data-reveal>
+      <div class="pro-field"><label>Full Name</label><input type="text" placeholder="Elena Rostova" required></div>
+      <div class="pro-field"><label>Email</label><input type="email" placeholder="elena@company.com" required></div>
+      <div class="pro-field"><label>Selection</label><select><option>Private Residence</option>
+<option>Hospitality Commission</option>
+<option>Trade Sample Box</option></select></div>
+      <button type="submit" class="btn-accent" style="justify-self:start;">Submit Request →</button>
+      <p class="pro-status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <footer class="pro-footer">
+    <div><strong>Atelier Vesper</strong><span>Via Solferino 18, 20121 Milano</span></div>
+    <div><span class="eyebrow">Hours</span><p style="margin-top:4px;">Tue–Sat · 10:00–18:30</p></div>
+    <div><span class="eyebrow">Contact</span><p style="margin-top:4px;">studio@ateliervesper.it</p></div>
+    <a href="#" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;" class="eyebrow">Top ↑</a>
+  </footer>
+
+  <div class="pro-modal" id="proModal" role="dialog" aria-modal="true">
+    <div class="pro-modal__card">
+      <div class="pro-modal__img"><img id="pmImg" src="" alt=""></div>
+      <div class="pro-modal__body">
+        <button id="pmClose" style="align-self:flex-end;" class="eyebrow">Close ×</button>
+        <div>
+          <p class="eyebrow" id="pmMeta"></p>
+          <h3 id="pmTitle" style="font-family:var(--font-display);font-size:2rem;font-weight:400;margin:8px 0 12px;"></h3>
+          <p id="pmDesc" style="color:var(--muted);font-size:0.94rem;"></p>
+        </div>
+        <a href="#inquire" class="btn-accent" onclick="document.getElementById('proModal').classList.remove('is-open')">Inquire About This →</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+  <script>
+    if (typeof Lenis === 'function') {
+      const lenis = new Lenis({ duration: 1.1, smoothWheel: true });
+      const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
+      requestAnimationFrame(raf);
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
+
+    // Pro Form
+    const pf = document.querySelector('.pro-form');
+    if (pf) {
+      pf.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = pf.querySelector('input[type="text"]').value.trim() || 'Guest';
+        pf.querySelector('.pro-status').textContent = `Thank you, ${name}. Your request has been received — we will reply within 24 hours.`;
+        pf.reset();
+      });
+    }
+
+    // Pro Modal
+    const pm = document.getElementById('proModal');
+    if (pm) {
+      document.querySelectorAll('[data-modal-title]').forEach(card => {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', () => {
+          document.getElementById('pmImg').src = card.dataset.modalImg || card.querySelector('img')?.src || '';
+          document.getElementById('pmMeta').textContent = card.dataset.modalMeta || '';
+          document.getElementById('pmTitle').textContent = card.dataset.modalTitle || '';
+          document.getElementById('pmDesc').textContent = card.dataset.modalDesc || '';
+          pm.classList.add('is-open');
+        });
+      });
+      document.getElementById('pmClose').addEventListener('click', () => pm.classList.remove('is-open'));
+      pm.addEventListener('click', (e) => { if (e.target === pm) pm.classList.remove('is-open'); });
+    }
+    
+  const stage = document.getElementById('haloStage');
+  const rings = document.querySelectorAll('.halo-ring');
+  const core = document.getElementById('haloCore');
+  const txt = document.getElementById('haloText');
+  window.addEventListener('scroll', () => {
+    const r = stage.getBoundingClientRect();
+    const p = Math.max(0, Math.min(1, -r.top / Math.max(1, stage.offsetHeight - window.innerHeight)));
+    rings.forEach((ring, i) => {
+      ring.style.transform = `scale(${0.7 + p * (0.9 + i * 0.45)})`;
+      ring.style.opacity = 1 - p * 0.45;
+    });
+    core.style.transform = `scale(${1 + p * 2.2})`;
+    txt.textContent = `${Math.round(2700 - p * 900)}K Warmth`;
+  }, { passive: true });
+
+  </script>
+</body>
+</html>

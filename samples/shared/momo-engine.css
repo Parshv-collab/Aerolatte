@@ -1,0 +1,929 @@
+/* ==========================================================================
+   MOMO METHOD ENGINE — Shared Editorial & Motion Architecture
+   Inspired by the craft of casamomo.at (split wordmark, indented grotesk,
+   hairline ledgers, clip-path reveals, parallax frames, weighted scroll).
+   Each site overrides --bg, --surface, --ink, --muted, --accent, --line,
+   --font-display, and --font-sans in its own theme block.
+   ========================================================================== */
+
+:root {
+  --bg: #f6f2ec;
+  --surface: #ede7de;
+  --ink: #181615;
+  --muted: #6c665f;
+  --accent: #c85a32;
+  --accent-ink: #ffffff;
+  --line: rgba(24, 22, 21, 0.14);
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --radius-frame: 14px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.lenis, html.lenis body {
+  height: auto;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-x: clip;
+}
+
+img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* ---------- Preloader Curtain ---------- */
+.momo-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--ink);
+  color: var(--bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--gutter);
+  transition: transform 0.9s var(--ease-expo), opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.momo-preloader.is-done {
+  transform: translateY(-100%);
+}
+
+.momo-preloader__top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.momo-preloader__word {
+  font-family: var(--font-display);
+  font-size: clamp(2.8rem, 8vw, 7.5rem);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.momo-preloader__bar {
+  width: 100%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+  position: relative;
+  overflow: hidden;
+}
+
+.momo-preloader__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left;
+  animation: preloaderFill 0.75s var(--ease-expo) forwards;
+}
+
+@keyframes preloaderFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* ---------- Scroll Progress Line ---------- */
+.momo-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+  z-index: 900;
+  pointer-events: none;
+}
+
+/* ---------- Header ---------- */
+.momo-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px var(--gutter);
+  transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+  border-bottom: 1px solid transparent;
+}
+
+.momo-header.is-scrolled {
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom-color: var(--line);
+}
+
+.momo-header__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.momo-header__tag {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.momo-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.momo-nav a {
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  position: relative;
+  padding-bottom: 2px;
+}
+
+.momo-nav a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.35s var(--ease-expo);
+}
+
+.momo-nav a:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+.momo-cta-pill {
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--ink);
+  font-size: 0.76rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.momo-cta-pill:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.momo-back-gallery {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  border-radius: 999px;
+  transition: color 0.25s, border-color 0.25s;
+}
+
+.momo-back-gallery:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* ---------- Hero (Split-Wordmark Framed Canvas) ---------- */
+.momo-hero {
+  min-height: 100svh;
+  padding: 96px var(--gutter) 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.momo-hero__frame {
+  position: relative;
+  width: 100%;
+  height: clamp(420px, 66vh, 760px);
+  border-radius: var(--radius-frame);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.momo-hero__media {
+  width: 100%;
+  height: 118%;
+  object-fit: cover;
+  transform: translateY(-6%) scale(1.06);
+  will-change: transform;
+}
+
+.momo-hero__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.34) 0%,
+    rgba(0, 0, 0, 0.08) 45%,
+    rgba(0, 0, 0, 0.48) 100%
+  );
+  pointer-events: none;
+}
+
+.momo-wordmark-top,
+.momo-wordmark-bottom {
+  position: absolute;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 9.5vw, 9.5rem);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  text-transform: uppercase;
+  pointer-events: none;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.22);
+}
+
+.momo-wordmark-top {
+  top: clamp(18px, 3vw, 38px);
+  left: clamp(18px, 3vw, 42px);
+}
+
+.momo-wordmark-bottom {
+  bottom: clamp(18px, 3vw, 38px);
+  right: clamp(18px, 3vw, 42px);
+  text-align: right;
+}
+
+.momo-hero__meta {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto;
+  align-items: end;
+  gap: 24px;
+  padding-top: 10px;
+}
+
+.momo-eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.momo-indented-title {
+  font-size: clamp(1.35rem, 2.7vw, 2.4rem);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+}
+
+.momo-indented-title span.indent {
+  display: block;
+  padding-left: clamp(24px, 7vw, 110px);
+}
+
+.momo-scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.momo-scroll-cue::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: var(--accent);
+}
+
+/* ---------- Sections & Editorial Grid ---------- */
+.momo-section {
+  padding: clamp(64px, 10vw, 132px) var(--gutter);
+  border-top: 1px solid var(--line);
+}
+
+.momo-manifesto {
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr 0.8fr;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+}
+
+.momo-manifesto__lead {
+  font-size: clamp(1.4rem, 2.5vw, 2.3rem);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 400;
+}
+
+.momo-manifesto__lead .indent {
+  display: block;
+  padding-left: clamp(20px, 5vw, 72px);
+}
+
+.momo-manifesto__body {
+  margin-top: 24px;
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 0.96rem;
+  line-height: 1.7;
+}
+
+.momo-float-card {
+  border-radius: var(--radius-frame);
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  background: var(--surface);
+}
+
+/* ---------- Showcase Collection (Asymmetric 2-Col) ---------- */
+.momo-section__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: clamp(36px, 5vw, 64px);
+}
+
+.momo-section__title {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 5vw, 4.4rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.momo-collection {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(28px, 4vw, 56px);
+}
+
+.momo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  cursor: pointer;
+}
+
+.momo-card:nth-child(even) {
+  margin-top: clamp(0px, 5vw, 72px);
+}
+
+.momo-card__media {
+  position: relative;
+  border-radius: var(--radius-frame);
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--surface);
+}
+
+.momo-card__media img {
+  transition: transform 0.9s var(--ease-expo);
+}
+
+.momo-card:hover .momo-card__media img {
+  transform: scale(1.05);
+}
+
+.momo-card__num {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+}
+
+.momo-card__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.momo-card__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+  font-weight: 400;
+}
+
+.momo-card__meta {
+  font-size: 0.76rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.momo-card__desc {
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 44ch;
+}
+
+/* ---------- Full-Bleed Interlude ---------- */
+.momo-interlude {
+  padding: 0 var(--gutter);
+}
+
+.momo-interlude__box {
+  position: relative;
+  height: clamp(340px, 55vh, 600px);
+  border-radius: var(--radius-frame);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px;
+}
+
+.momo-interlude__box img {
+  position: absolute;
+  inset: 0;
+  height: 124%;
+  transform: translateY(-10%);
+}
+
+.momo-interlude__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.momo-interlude__quote {
+  position: relative;
+  z-index: 2;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 4.2vw, 3.8rem);
+  font-weight: 400;
+  line-height: 1.12;
+  max-width: 22ch;
+}
+
+/* ---------- Kinetic Scroll Stage (Casa Momo Pinned Choreography) ---------- */
+.momo-stage {
+  position: relative;
+  height: 210vh;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.momo-stage__sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gutter);
+}
+
+.momo-stage__orb {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateX(-50%);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 65%, transparent);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.momo-stage__label {
+  position: absolute;
+  top: calc(13% + 26px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  z-index: 4;
+}
+
+.momo-stage__word {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: clamp(4.2rem, 15vw, 14rem);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  text-align: center;
+}
+
+.momo-stage__items {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.momo-stage__float {
+  position: absolute;
+  overflow: hidden;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.22);
+  will-change: transform;
+  background: var(--bg);
+}
+
+.momo-stage__float--1 {
+  top: 18%;
+  left: 10%;
+  width: clamp(130px, 16vw, 230px);
+  aspect-ratio: 3 / 4;
+}
+
+.momo-stage__float--2 {
+  top: 22%;
+  right: 11%;
+  width: clamp(150px, 18vw, 260px);
+  aspect-ratio: 4 / 3;
+}
+
+.momo-stage__float--3 {
+  bottom: 14%;
+  left: 22%;
+  width: clamp(110px, 13vw, 190px);
+  aspect-ratio: 1 / 1;
+}
+
+.momo-stage__float--4 {
+  bottom: 12%;
+  right: 18%;
+  width: clamp(140px, 17vw, 240px);
+  aspect-ratio: 4 / 5;
+}
+
+/* Stage Style Variants (Different look per site) */
+.momo-stage[data-stage-style="orbital"] .momo-stage__float--1,
+.momo-stage[data-stage-style="orbital"] .momo-stage__float--3 {
+  border-radius: 999px;
+}
+.momo-stage[data-stage-style="orbital"] .momo-stage__float--2,
+.momo-stage[data-stage-style="orbital"] .momo-stage__float--4 {
+  border-radius: 180px 180px 16px 16px;
+}
+.momo-stage[data-stage-style="orbital"] .momo-stage__sticky::before {
+  content: "";
+  position: absolute;
+  width: min(68vw, 620px);
+  height: min(68vw, 620px);
+  border-radius: 50%;
+  border: 1px dashed var(--line);
+  pointer-events: none;
+}
+
+.momo-stage[data-stage-style="monolith"] .momo-stage__float {
+  border-radius: 2px;
+  border: 1px solid var(--line);
+}
+.momo-stage[data-stage-style="monolith"] .momo-stage__word {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.momo-stage[data-stage-style="kinetic-type"] .momo-stage__word {
+  font-style: italic;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+.momo-stage[data-stage-style="kinetic-type"] .momo-stage__float--1 {
+  border-radius: 50% 50% 0 50%;
+}
+.momo-stage[data-stage-style="kinetic-type"] .momo-stage__float--2 {
+  border-radius: 24px;
+}
+.momo-stage[data-stage-style="kinetic-type"] .momo-stage__float--3 {
+  border-radius: 50%;
+}
+.momo-stage[data-stage-style="kinetic-type"] .momo-stage__float--4 {
+  border-radius: 120px 120px 120px 0;
+}
+
+.momo-stage[data-stage-style="editorial-float"] .momo-stage__float {
+  border-radius: 10px;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.momo-stage[data-stage-style="editorial-float"] .momo-stage__float img {
+  border-radius: 6px;
+}
+
+@media (max-width: 768px) {
+  .momo-stage { height: 170vh; }
+  .momo-stage__float--1 { top: 14%; left: 5%; }
+  .momo-stage__float--2 { top: 18%; right: 5%; }
+  .momo-stage__float--3 { bottom: 16%; left: 6%; }
+  .momo-stage__float--4 { bottom: 10%; right: 6%; }
+}
+
+/* ---------- Hairline Ledger (Accordion) ---------- */
+.momo-ledger {
+  border-top: 1px solid var(--line);
+}
+
+.momo-ledger__item {
+  border-bottom: 1px solid var(--line);
+}
+
+.momo-ledger__btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 0;
+  text-align: left;
+  transition: color 0.25s ease;
+}
+
+.momo-ledger__btn:hover {
+  color: var(--accent);
+}
+
+.momo-ledger__idx {
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.momo-ledger__name {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 2.1rem);
+  font-weight: 400;
+}
+
+.momo-ledger__icon {
+  font-size: 1.25rem;
+  transition: transform 0.35s var(--ease-expo);
+}
+
+.momo-ledger__item.is-open .momo-ledger__icon {
+  transform: rotate(45deg);
+}
+
+.momo-ledger__panel {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.45s var(--ease-expo);
+}
+
+.momo-ledger__inner {
+  padding: 0 0 26px 88px;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+/* ---------- Inquiry / Reservation Band ---------- */
+.momo-inquiry {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: clamp(28px, 5vw, 72px);
+  align-items: start;
+}
+
+.momo-form {
+  display: grid;
+  gap: 18px;
+}
+
+.momo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.momo-field label {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.momo-field input,
+.momo-field select {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  transition: border-color 0.25s ease;
+}
+
+.momo-field input:focus,
+.momo-field select:focus {
+  border-bottom-color: var(--accent);
+}
+
+.momo-submit {
+  justify-self: start;
+  margin-top: 8px;
+  padding: 13px 28px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background 0.3s ease, transform 0.2s ease;
+}
+
+.momo-submit:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  transform: translateY(-2px);
+}
+
+.momo-form__status {
+  font-size: 0.88rem;
+  color: var(--accent);
+  min-height: 1.4em;
+}
+
+/* ---------- Monumental Footer ---------- */
+.momo-footer {
+  padding: 56px var(--gutter) 32px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+.momo-footer__top {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.momo-footer__wordmark {
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 13vw, 13rem);
+  line-height: 0.85;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  padding-top: 28px;
+}
+
+/* ---------- Detail Modal ---------- */
+.momo-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(12, 12, 12, 0.65);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.momo-modal.is-open {
+  display: flex;
+}
+
+.momo-modal__card {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-frame);
+  max-width: 760px;
+  width: 100%;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+}
+
+.momo-modal__img {
+  min-height: 300px;
+}
+
+.momo-modal__body {
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.momo-modal__close {
+  align-self: flex-end;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Scroll Reveal Primitives ---------- */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.85s var(--ease-expo), transform 0.85s var(--ease-expo);
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+[data-clip] {
+  clip-path: inset(8% 0 0 0 round var(--radius-frame));
+  opacity: 0.35;
+  transition: clip-path 1s var(--ease-expo), opacity 0.8s ease;
+}
+
+[data-clip].is-visible {
+  clip-path: inset(0% 0 0 0 round var(--radius-frame));
+  opacity: 1;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .momo-nav a:not(.momo-cta-pill) { display: none; }
+  .momo-hero__meta { grid-template-columns: 1fr; }
+  .momo-manifesto { grid-template-columns: 1fr; }
+  .momo-collection { grid-template-columns: 1fr; }
+  .momo-card:nth-child(even) { margin-top: 0; }
+  .momo-inquiry { grid-template-columns: 1fr; }
+  .momo-modal__card { grid-template-columns: 1fr; }
+  .momo-ledger__inner { padding-left: 0; }
+}

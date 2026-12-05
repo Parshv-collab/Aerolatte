@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Koji & Salt — Collection</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#F8F7F4; --surface:#ECEAE2; --ink:#14213D; --muted:#535E73; --accent:#E07A5F; --accent-ink:#FFFFFF; --line:rgba(20,33,61,0.14); --fd:'Instrument Serif', Georgia, serif; --fs:'DM Sans', sans-serif; }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    html, body { background:var(--bg); color:var(--ink); font-family:var(--fs); line-height:1.6; overflow-x:clip; -webkit-font-smoothing:antialiased; }
+    img { display:block; width:100%; height:100%; object-fit:cover; }
+    a { color:inherit; text-decoration:none; }
+    .eyebrow { font-size:0.72rem; letter-spacing:0.16em; text-transform:uppercase; color:var(--muted); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; padding:18px 4vw; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:50; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(10px); }
+    .nav { display:flex; gap:22px; align-items:center; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.08em; flex-wrap:wrap; }
+    .nav a.is-cur { color:var(--accent); font-weight:600; }
+    .back-pill { font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; border:1px solid var(--line); padding:6px 13px; border-radius:999px; }
+    .wrap { max-width:1240px; margin:0 auto; padding:clamp(40px, 6vw, 84px) 4vw; }
+    h1 { font-family:var(--fd); font-size:clamp(2.6rem, 6vw, 5.2rem); font-weight:400; line-height:0.98; margin:12px 0 20px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(2, 1fr); gap:28px; margin-top:40px; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+    .card img { height:300px; }
+    .card__b { padding:24px; display:flex; flex-direction:column; gap:8px; }
+    .card h2 { font-family:var(--fd); font-size:1.75rem; font-weight:400; }
+    .pillar { padding:28px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:1fr 1.6fr; gap:24px; }
+    .pillar h3 { font-family:var(--fd); font-size:1.6rem; font-weight:400; }
+    .form { display:grid; gap:18px; max-width:560px; margin-top:28px; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    .field label { font-size:0.7rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); }
+    .field input, .field textarea { background:transparent; border:none; border-bottom:1px solid var(--line); padding:10px 0; color:var(--ink); font:inherit; outline:none; }
+    .btn { display:inline-flex; padding:12px 24px; border-radius:999px; background:var(--accent); color:var(--accent-ink); font-size:0.76rem; letter-spacing:0.1em; text-transform:uppercase; border:none; cursor:pointer; justify-self:start; }
+    footer { padding:36px 4vw; border-top:1px solid var(--line); display:flex; justify-content:space-between; flex-wrap:wrap; gap:16px; font-size:0.84rem; color:var(--muted); }
+    @media(max-width:768px) { .grid-2, .pillar { grid-template-columns:1fr; } }
+  
+    .site-topbar { display:flex; justify-content:space-between; align-items:center; padding:16px 4vw; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:80; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(12px); min-height:66px; }
+    .site-brand { font-family:var(--font-display, var(--fd)); font-size:1.35rem; font-weight:400; letter-spacing:0.03em; white-space:nowrap; }
+    .site-nav { display:flex; gap:22px; align-items:center; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.09em; flex-wrap:wrap; }
+    .site-nav a { transition:color 0.2s ease; white-space:nowrap; }
+    .site-nav a:hover, .site-nav a.is-cur { color:var(--accent); font-weight:600; }
+    .site-nav .back-pill { font-size:0.7rem; letter-spacing:0.12em; border:1px solid var(--line); padding:6px 13px; border-radius:999px; color:var(--ink); font-weight:400; }
+    .site-nav .back-pill:hover { border-color:var(--ink); background:var(--ink); color:var(--bg); }
+    .site-nav .nav-cta { padding:8px 18px; border-radius:999px; background:var(--accent); color:var(--accent-ink); font-size:0.72rem; letter-spacing:0.1em; font-weight:500; }
+    .site-nav .nav-cta:hover { color:var(--accent-ink); opacity:0.9; }
+    @media(max-width:860px) { .site-nav a:not(.back-pill):not(.nav-cta):not(.is-cur) { display:none; } }
+
+  </style>
+</head>
+<body>
+  <header class="site-topbar">
+    <a href="./index.html" class="site-brand">Koji & Salt</a>
+    <nav class="site-nav">
+      <a href="./index.html">Home</a>
+      <a href="./collection.html" class="is-cur">Tasting Menu</a>
+      <a href="./about.html">About</a>
+      <a href="./contact.html">Contact</a>
+      <a href="./contact.html" class="nav-cta">Reserve</a>
+    </nav>
+  </header>
+<main class="wrap"><p class="eyebrow">Koji & Salt · Complete Tasting Menu</p><h1>Tasting Menu Archive</h1><p style="color:var(--muted);max-width:54ch;">Full specifications, editions, and availability from Koji & Salt.</p><div class="grid-2"><article class="card"><img src="../assets/culinary-01.jpg" alt="Amberjack & Barley Koji"><div class="card__b"><span class="eyebrow">Course I · 18:30</span><h2>Amberjack & Barley Koji</h2><p style="color:var(--muted);font-size:0.94rem;">Wild Wakasa amberjack cured 48h in 18-month barley koji with smoked kelp oil.</p><a href="./contact.html" class="eyebrow" style="color:var(--accent);margin-top:8px;">Inquire →</a></div></article>
+<article class="card"><img src="../assets/nature-01.jpg" alt="Roasted Chestnut Dashi"><div class="card__b"><span class="eyebrow">Course II · Hearth</span><h2>Roasted Chestnut Dashi</h2><p style="color:var(--muted);font-size:0.94rem;">Two-year Rishiri kombu stock infused with Tamba chestnuts and autumn matsutake.</p><a href="./contact.html" class="eyebrow" style="color:var(--accent);margin-top:8px;">Inquire →</a></div></article>
+<article class="card"><img src="../assets/craft-01.jpg" alt="Cedar-Aged Miso Trio"><div class="card__b"><span class="eyebrow">Pantry Release · ¥4,800</span><h2>Cedar-Aged Miso Trio</h2><p style="color:var(--muted);font-size:0.94rem;">400g stoneware crocks of unpasteurized white rice and black soybean miso.</p><a href="./contact.html" class="eyebrow" style="color:var(--accent);margin-top:8px;">Inquire →</a></div></article>
+<article class="card"><img src="../assets/minimal-02.jpg" alt="Tea & Ferment Pairing"><div class="card__b"><span class="eyebrow">6 Pours · ¥9,500</span><h2>Tea & Ferment Pairing</h2><p style="color:var(--muted);font-size:0.94rem;">Zero-proof botanical infusions, roasted Uji hojicha, and lacto-fermented stone fruit.</p><a href="./contact.html" class="eyebrow" style="color:var(--accent);margin-top:8px;">Inquire →</a></div></article></div></main>
+  <footer>
+    <span>Koji & Salt · Nakagyo Ward, Kyoto 604-8006</span>
+    <span>Wed–Sun · 18:00 & 20:45</span>
+    <span>reservations@kojiandsalt.jp</span>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+  <script>if(typeof Lenis==='function'){const l=new Lenis({duration:1.05,smoothWheel:true});const r=t=>{l.raf(t);requestAnimationFrame(r);};requestAnimationFrame(r);}</script>
+</body>
+</html>

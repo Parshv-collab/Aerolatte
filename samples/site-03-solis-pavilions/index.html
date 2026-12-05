@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solis Pavilions — Desert Architecture · Marfa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #E6DDD0; --surface: #D9CEBE; --ink: #2B2118; --muted: #68594C;
+      --accent: #9E5B24; --accent-ink: #FFFFFF; --line: rgba(43,33,24,0.16);
+      --font-display: 'Playfair Display', Georgia, serif; --font-sans: 'Inter', sans-serif;
+      --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--bg); color: var(--ink); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+    body { font-family: var(--font-sans); background: var(--bg); color: var(--ink); line-height: 1.6; overflow-x: clip; }
+    img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+    .eyebrow { font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+    .back-pill { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; transition: 0.25s; }
+    .back-pill:hover { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+    .btn-accent { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.76rem; letter-spacing: 0.1em; text-transform: uppercase; transition: transform 0.25s var(--ease); }
+    .btn-accent:hover { transform: translateY(-2px); }
+    [data-reveal] { opacity: 0; transform: translateY(24px); transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); }
+    [data-reveal].is-visible { opacity: 1; transform: translateY(0); }
+
+    /* Shared Pro Inquiry & Footer & Modal */
+    .pro-inquiry { padding: clamp(56px, 8vw, 110px) 4vw; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: start; }
+    .pro-inquiry h2 { font-family: var(--font-display); font-size: clamp(2.2rem, 4.5vw, 3.8rem); font-weight: 400; line-height: 1.02; margin: 12px 0 16px; }
+    .pro-form { display: grid; gap: 18px; }
+    .pro-field { display: flex; flex-direction: column; gap: 6px; }
+    .pro-field label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .pro-field input, .pro-field select { background: transparent; border: none; border-bottom: 1px solid var(--line); padding: 11px 0; color: var(--ink); font: inherit; outline: none; }
+    .pro-field input:focus, .pro-field select:focus { border-bottom-color: var(--accent); }
+    .pro-status { font-size: 0.88rem; color: var(--accent); min-height: 1.3em; }
+    .pro-footer { padding: 48px 4vw 32px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 24px; align-items: end; font-size: 0.86rem; color: var(--muted); }
+    .pro-footer strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 1.4rem; font-weight: 400; margin-bottom: 6px; }
+    .pro-modal { position: fixed; inset: 0; z-index: 950; background: rgba(10,10,10,0.65); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 24px; }
+    .pro-modal.is-open { display: flex; }
+    .pro-modal__card { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; max-width: 740px; width: 100%; overflow: hidden; display: grid; grid-template-columns: 1fr 1.1fr; }
+    .pro-modal__img { min-height: 300px; }
+    .pro-modal__body { padding: 32px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+    @media(max-width:860px) { .pro-inquiry { grid-template-columns: 1fr; } .pro-footer { grid-template-columns: 1fr; } .pro-modal__card { grid-template-columns: 1fr; } }
+    
+    .dock-nav { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); z-index:80; background:rgba(43,33,24,0.92); color:#E6DDD0; padding:10px 20px; border-radius:999px; display:flex; align-items:center; gap:20px; backdrop-filter:blur(12px); }
+    .dock-nav a { font-size:0.74rem; letter-spacing:0.1em; text-transform:uppercase; white-space:nowrap; }
+    .pano-hero { height:94vh; position:relative; display:flex; align-items:flex-end; padding:6vw; color:#fff; }
+    .pano-hero img { position:absolute; inset:0; }
+    .pano-hero::after { content:""; position:absolute; inset:0; background:linear-gradient(0deg,rgba(43,33,24,0.78),transparent 60%); }
+    .pano-hero__text { position:relative; z-index:2; max-width:780px; }
+    .pano-hero h1 { font-family:var(--font-display); font-size:clamp(3rem,7vw,6.4rem); font-weight:400; line-height:0.95; }
+    .h-scroll-stage { position:relative; height:230vh; }
+    .h-scroll-sticky { position:sticky; top:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding-left:6vw; }
+    .h-track { display:flex; gap:32px; will-change:transform; padding-top:24px; }
+    .h-card { flex:0 0 clamp(280px, 38vw, 480px); background:var(--surface); border-radius:8px; overflow:hidden; border:1px solid var(--line); }
+    .h-card img { height:300px; }
+    .h-card__meta { padding:20px; }
+    .h-card h3 { font-family:var(--font-display); font-size:1.6rem; font-weight:400; }
+    .zigzag { padding:6vw 6vw; display:grid; gap:40px; }
+    .zig-row { display:grid; grid-template-columns:1fr 1fr; gap:36px; align-items:center; border-top:1px solid var(--line); padding-top:36px; }
+    @media(max-width:768px){ .zig-row{grid-template-columns:1fr;} }
+    
+  
+    .site-topbar { display:flex; justify-content:space-between; align-items:center; padding:16px 4vw; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:80; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(12px); min-height:66px; }
+    .site-brand { font-family:var(--font-display, var(--fd)); font-size:1.35rem; font-weight:400; letter-spacing:0.03em; white-space:nowrap; }
+    .site-nav { display:flex; gap:22px; align-items:center; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.09em; flex-wrap:wrap; }
+    .site-nav a { transition:color 0.2s ease; white-space:nowrap; }
+    .site-nav a:hover, .site-nav a.is-cur { color:var(--accent); font-weight:600; }
+    .site-nav .back-pill { font-size:0.7rem; letter-spacing:0.12em; border:1px solid var(--line); padding:6px 13px; border-radius:999px; color:var(--ink); font-weight:400; }
+    .site-nav .back-pill:hover { border-color:var(--ink); background:var(--ink); color:var(--bg); }
+    .site-nav .nav-cta { padding:8px 18px; border-radius:999px; background:var(--accent); color:var(--accent-ink); font-size:0.72rem; letter-spacing:0.1em; font-weight:500; }
+    .site-nav .nav-cta:hover { color:var(--accent-ink); opacity:0.9; }
+    @media(max-width:860px) { .site-nav a:not(.back-pill):not(.nav-cta):not(.is-cur) { display:none; } }
+
+  </style>
+</head>
+<body>
+
+  <header class="site-topbar">
+    <a href="./index.html" class="site-brand">SOLIS PAVILIONS</a>
+    <nav class="site-nav">
+      <a href="./index.html" class="is-cur">Home</a>
+      <a href="./collection.html">Pavilions</a>
+      <a href="./about.html">About</a>
+      <a href="./contact.html">Contact</a>
+      <a href="./contact.html" class="nav-cta">Inquire</a>
+    </nav>
+  </header>
+
+  <section class="pano-hero">
+    <img src="../assets/nature-02.jpg" alt="Solis Desert">
+    <div class="pano-hero__text">
+      <p class="eyebrow" style="color:#E6DDD0;margin-bottom:12px;">03 · Chihuahuan Desert, Marfa TX</p>
+      <h1>Rammed-earth sanctuaries low on the horizon.</h1>
+    </div>
+  </section>
+
+  <section class="h-scroll-stage" id="trackStage">
+    <div class="h-scroll-sticky">
+      <p class="eyebrow">Horizontal Panorama · Scroll to Glide &amp; Click to Inspect →</p>
+      <div class="h-track" id="hTrack">
+        <article class="h-card" data-modal-title="East Mesa Pavilion" data-modal-meta="2 Guests · 95 m² · $640/night" data-modal-desc="Cantilevered steel shade canopy, sunken conversation pit, outdoor cedar soaking tub, and private desert trail."><img src="../assets/arch-02.jpg" alt="East Mesa"><div class="h-card__meta"><h3>01 · East Mesa Pavilion</h3><p class="eyebrow" style="margin-top:6px;">95 m² · $640/night</p></div></article>
+        <article class="h-card" data-modal-title="Arroyo Studio" data-modal-meta="2 Guests · 110 m² · $720/night" data-modal-desc="North-lit artist workroom, analog turntable, wood-burning kiva fireplace, and shaded porch."><img src="../assets/studio-01.jpg" alt="Arroyo Studio"><div class="h-card__meta"><h3>02 · Arroyo Studio</h3><p class="eyebrow" style="margin-top:6px;">110 m² · $720/night</p></div></article>
+        <article class="h-card" data-modal-title="Canyon House" data-modal-meta="4 Guests · 165 m² · $980/night" data-modal-desc="Two-wing residence joined by a shaded breezeway, full chef kitchen, and desert plunge pool."><img src="../assets/interior-01.jpg" alt="Canyon House"><div class="h-card__meta"><h3>03 · Canyon House</h3><p class="eyebrow" style="margin-top:6px;">165 m² · $980/night</p></div></article>
+        <article class="h-card" data-modal-title="Observatory Loft" data-modal-meta="2 Guests · 80 m² · $590/night" data-modal-desc="Elevated concrete deck with 8-inch Dobsonian telescope under Bortle Class 1 dark skies."><img src="../assets/minimal-01.jpg" alt="Observatory"><div class="h-card__meta"><h3>04 · Observatory Loft</h3><p class="eyebrow" style="margin-top:6px;">80 m² · $590/night</p></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="zigzag" id="ethos">
+    <div class="zig-row" data-reveal>
+      <h2 style="font-family:var(--font-display);font-size:2.6rem;font-weight:400;">Off-Grid Solar &amp; Rainwater</h2>
+      <p style="color:var(--muted);">Six pavilions scattered across 140 acres of West Texas grassland, powered 100% by solar arrays and passive thermal mass adobe walls.</p>
+    </div>
+    <div class="zig-row" data-reveal>
+      <h2 style="font-family:var(--font-display);font-size:2.6rem;font-weight:400;">Winter Artist Residencies</h2>
+      <p style="color:var(--muted);">Every January and February, two pavilions host writers, composers, and architects for unhurried desert work.</p>
+    </div>
+  </section>
+
+  <section id="inquire" class="pro-inquiry">
+    <div data-reveal>
+      <p class="eyebrow">Direct Concierge</p>
+      <h2>Inquire for Desert Dates</h2>
+      <p style="color:var(--muted);max-width:44ch;">Rates include private airfield transfer from Marfa Municipal and local ranch provisioning.</p>
+      <div style="margin-top:24px;display:flex;gap:24px;flex-wrap:wrap;" class="eyebrow">
+        <span>stay@solispavilions.com</span>
+        <span>+1 432 555 0148</span>
+      </div>
+    </div>
+    <form class="pro-form" data-reveal>
+      <div class="pro-field"><label>Full Name</label><input type="text" placeholder="Elena Rostova" required></div>
+      <div class="pro-field"><label>Email</label><input type="email" placeholder="elena@company.com" required></div>
+      <div class="pro-field"><label>Selection</label><select><option>East Mesa Pavilion</option>
+<option>Arroyo Studio</option>
+<option>Canyon House (4 Guests)</option></select></div>
+      <button type="submit" class="btn-accent" style="justify-self:start;">Submit Request →</button>
+      <p class="pro-status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <footer class="pro-footer">
+    <div><strong>Solis Pavilions</strong><span>Chinati Trail, Marfa, TX 79843</span></div>
+    <div><span class="eyebrow">Hours</span><p style="margin-top:4px;">Check-in 15:00 · Check-out 11:00</p></div>
+    <div><span class="eyebrow">Contact</span><p style="margin-top:4px;">stay@solispavilions.com</p></div>
+    <a href="#" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;" class="eyebrow">Top ↑</a>
+  </footer>
+
+  <div class="pro-modal" id="proModal" role="dialog" aria-modal="true">
+    <div class="pro-modal__card">
+      <div class="pro-modal__img"><img id="pmImg" src="" alt=""></div>
+      <div class="pro-modal__body">
+        <button id="pmClose" style="align-self:flex-end;" class="eyebrow">Close ×</button>
+        <div>
+          <p class="eyebrow" id="pmMeta"></p>
+          <h3 id="pmTitle" style="font-family:var(--font-display);font-size:2rem;font-weight:400;margin:8px 0 12px;"></h3>
+          <p id="pmDesc" style="color:var(--muted);font-size:0.94rem;"></p>
+        </div>
+        <a href="#inquire" class="btn-accent" onclick="document.getElementById('proModal').classList.remove('is-open')">Inquire About This →</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+  <script>
+    if (typeof Lenis === 'function') {
+      const lenis = new Lenis({ duration: 1.1, smoothWheel: true });
+      const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
+      requestAnimationFrame(raf);
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
+
+    // Pro Form
+    const pf = document.querySelector('.pro-form');
+    if (pf) {
+      pf.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = pf.querySelector('input[type="text"]').value.trim() || 'Guest';
+        pf.querySelector('.pro-status').textContent = `Thank you, ${name}. Your request has been received — we will reply within 24 hours.`;
+        pf.reset();
+      });
+    }
+
+    // Pro Modal
+    const pm = document.getElementById('proModal');
+    if (pm) {
+      document.querySelectorAll('[data-modal-title]').forEach(card => {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', () => {
+          document.getElementById('pmImg').src = card.dataset.modalImg || card.querySelector('img')?.src || '';
+          document.getElementById('pmMeta').textContent = card.dataset.modalMeta || '';
+          document.getElementById('pmTitle').textContent = card.dataset.modalTitle || '';
+          document.getElementById('pmDesc').textContent = card.dataset.modalDesc || '';
+          pm.classList.add('is-open');
+        });
+      });
+      document.getElementById('pmClose').addEventListener('click', () => pm.classList.remove('is-open'));
+      pm.addEventListener('click', (e) => { if (e.target === pm) pm.classList.remove('is-open'); });
+    }
+    
+  const ts = document.getElementById('trackStage');
+  const ht = document.getElementById('hTrack');
+  window.addEventListener('scroll', () => {
+    const r = ts.getBoundingClientRect();
+    const p = Math.max(0, Math.min(1, -r.top / Math.max(1, ts.offsetHeight - window.innerHeight)));
+    const maxShift = Math.max(0, ht.scrollWidth - window.innerWidth + 120);
+    ht.style.transform = `translateX(${-p * maxShift}px)`;
+  }, { passive: true });
+
+  </script>
+</body>
+</html>

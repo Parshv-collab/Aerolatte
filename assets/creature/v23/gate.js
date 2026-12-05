@@ -43,16 +43,21 @@ function sound(base, withMusic) {
   src.connect(musicGain).connect(musicAn).connect(master);
   let musicOn = false;
   function startMusic() {
-    if (musicOn) return;
-    musicOn = true;
-    music.play().catch(() => {});
-    ctx.resume();
-    musicGain.gain.cancelScheduledValues(ctx.currentTime);
-    musicGain.gain.setValueAtTime(0, ctx.currentTime);
-    musicGain.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 3);
+    ctx.resume().catch(() => {});
+    if (!musicOn) {
+      musicOn = true;
+      musicGain.gain.cancelScheduledValues(ctx.currentTime);
+      musicGain.gain.setValueAtTime(0, ctx.currentTime);
+      musicGain.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 3);
+    }
+    if (music.paused) music.play().catch(() => {});
+  }
+  function unlockAudio() {
+    ctx.resume().catch(() => {});
+    if (musicOn && music.paused && !muted) music.play().catch(() => {});
   }
   if (withMusic) startMusic();
-  ctx.resume();
+  ctx.resume().catch(() => {});
 
   const roarBus = ctx.createGain();
   roarBus.gain.value = 0.9;
@@ -90,7 +95,26 @@ function sound(base, withMusic) {
   });
 
   return {
+    ctx,
+    master,
+    musicGain,
+    roarBus,
     musicAnalyser: musicAn,
+    silent,
+    get musicPaused() { return music.paused; },
+    unlock: unlockAudio,
+    setExploreMix(inExplore) {
+      const now = ctx.currentTime;
+      const dur = 1.4;
+      if (musicOn) {
+        musicGain.gain.cancelScheduledValues(now);
+        musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+        musicGain.gain.linearRampToValueAtTime(inExplore ? 0.0 : 0.62, now + dur);
+      }
+      roarBus.gain.cancelScheduledValues(now);
+      roarBus.gain.setValueAtTime(roarBus.gain.value, now);
+      roarBus.gain.linearRampToValueAtTime(inExplore ? 0.0 : 0.9, now + 0.8);
+    },
     startMusic,
     get musicOn() { return musicOn; },
     // Loudness of the roar now sounding, 0..~0.5 (RMS of the waveform).
@@ -245,10 +269,35 @@ export function boot(opts) {
     snd = sound(opts.audio, withMusic);
     document.documentElement.classList.add('is-entering');
     gate.setAttribute('aria-hidden', 'true');
-    const sc = scene || (await sceneReady);
+    let sc = scene;
+    if (!sc) { try { sc = await sceneReady; } catch {} }
     // The pages: home lets the creature in; a deep link opens its page at once.
     const nav = pages({ scene: sc, data: opts.pages });
-    if (nav.start()) sc.enter();
+    if (nav.start()) sc?.enter();
+
+    // Lazy-load the CRT monitor room on hover/focus of "Explore studio" (or #explore hash).
+    let explorePromise = null;
+    const loadExplore = () => {
+      if (!explorePromise) {
+        explorePromise = import('./explore.js').then((m) =>
+          m.createExploreController({ creature: sc, audio: snd, grainUrl: opts.grain }),
+        );
+      }
+      return explorePromise;
+    };
+    const exploreBtn = document.querySelector('[data-about]');
+    exploreBtn?.addEventListener('pointerenter', loadExplore, { once: true });
+    exploreBtn?.addEventListener('focusin', loadExplore, { once: true });
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('[data-about]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      loadExplore().then((ctrl) => ctrl.enter(btn));
+    }, true);
+    if (location.hash === '#explore') {
+      loadExplore().then((ctrl) => ctrl.enter(null, { pushHash: false }));
+    }
     // The equaliser is always in the bar: with music it plays the spectrum;
     // without, it lies flat ("pressed" = off) and a press starts the music.
     eq.hidden = false;
@@ -260,15 +309,19 @@ export function boot(opts) {
     };
     label(!withMusic);
     const unlock = () => {
-      if (snd && !snd.musicOn && !snd.muted) {
+      if (!snd) return;
+      snd.unlock?.();
+      if (!snd.musicOn && !snd.muted) {
         snd.startMusic();
         label(false);
       }
-      document.removeEventListener('pointerdown', unlock);
-      document.removeEventListener('keydown', unlock);
+      if (snd.ctx.state === 'running' && (!snd.musicOn || !snd.musicPaused)) {
+        document.removeEventListener('pointerdown', unlock, true);
+        document.removeEventListener('keydown', unlock, true);
+      }
     };
-    document.addEventListener('pointerdown', unlock, { once: true });
-    document.addEventListener('keydown', unlock, { once: true });
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
     eq.addEventListener('click', () => {
       if (!snd.musicOn) {
         snd.startMusic();

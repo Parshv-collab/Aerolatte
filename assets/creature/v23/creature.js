@@ -701,7 +701,7 @@ export async function mount(root, opts) {
   // A window resize clears the canvases: redraw at once, in the same task.
   addEventListener('resize', () => { resize(); place(time, 0, false); draw(0); });
   const clock = new THREE.Clock();
-  let time = 0, running = true;
+  let time = 0, running = true, paused = false;
 
   // First frame is drawn before the canvas joins the page, so the page's own
   // fade (it watches #root for a canvas) brings in a finished picture.
@@ -755,7 +755,7 @@ export async function mount(root, opts) {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!running || document.hidden) return;
+    if (paused || !running || document.hidden) return;
     const raw = clock.getDelta();
     const dt = Math.min(raw, 0.05);
     time += dt;
@@ -825,7 +825,29 @@ export async function mount(root, opts) {
       if (shown && (mirrored || angle !== 0)) swing(OFF, 6, come); else if (!shown) come();
     },
     // Handles for tuning from the console (window.__creature on the page).
-    scene, camera, renderer, bones, model, rim, key, hemi, bloom, grade, back, fog: fogs, sparks, composer,
+    scene, camera, renderer, flow, bones, model, rim, key, hemi, bloom, grade, back, fog: fogs, sparks, composer, resize,
+    pause() {
+      paused = true;
+      if (veil) veil.domElement.style.display = 'none';
+    },
+    renderNow() {
+      composer.render();
+    },
+    resume() {
+      paused = false;
+      if (veil) veil.domElement.style.display = '';
+      renderer.setPixelRatio(dprCap * dprScale);
+      resize();
+      clock.getDelta();
+    },
+    burstFog(x = 0.25, y = 0.25, strength = 0.14) {
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const dx = Math.cos(a) * strength, dy = Math.sin(a) * strength;
+        flow.push(x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, dx, dy);
+        veil?.flow.push(x + Math.cos(a) * 0.03, y + Math.sin(a) * 0.03, dx, dy);
+      }
+    },
     setTime: (t) => (time = t), density: () => dprCap * dprScale,
   };
 }

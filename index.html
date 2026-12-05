@@ -373,6 +373,35 @@ html.panel-open.on-order .nx-aside{opacity:1;visibility:visible;translate:none;t
 @media (prefers-reduced-motion:reduce){.gate,.bl::after,.bl-text>span,html.js main>*,html.js .credit{transition:none}}
 .pf-field:has(input[type="password"]),.pf-f:has(input[type="password"]){display:none!important}
 #eq{position:fixed!important;right:clamp(24px,5vw,64px)!important;bottom:clamp(24px,4vh,40px)!important;left:auto!important;top:auto!important;z-index:30!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:99px!important;padding:6px 14px!important;background:rgba(10,10,11,.65)!important;backdrop-filter:blur(6px);display:inline-flex!important;align-items:center;gap:8px;width:auto!important;height:34px!important}#eq::after{content:"SOUND";font-family:Montserrat,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;color:#fff}#eq[aria-pressed="true"]::after{content:"MUTED";opacity:.6}
+/* ---- Explore CRT Room ---- */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#explore-fade{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#121011,#050506);transition:opacity .75s cubic-bezier(.4,0,.2,1)}
+#explore-fade::after{content:'';position:absolute;inset:0;opacity:.14;background:url('../assets/creature/img/grain.png') 0 0/256px repeat}
+#explore-fade.on{opacity:1}
+html.is-explore-out .first,html.is-explore-out .top{opacity:0;filter:blur(10px);transition:opacity .75s ease,filter .85s ease}
+html.is-explore .first,html.is-explore .top{opacity:0;pointer-events:none;visibility:hidden}
+html.is-explore #root{pointer-events:auto}
+#explore-ui[hidden]{display:none}
+#explore-back{position:fixed;z-index:28;top:clamp(20px,4vh,36px);left:clamp(20px,4vw,56px);background:rgba(10,10,11,.6);backdrop-filter:blur(8px)}
+.explore-arrow{position:fixed;z-index:28;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(10,10,11,.55);backdrop-filter:blur(6px);color:#fff;font:600 18px/1 monospace;display:grid;place-items:center;cursor:pointer;transition:border-color .25s,background .25s,transform .25s}
+.explore-arrow:hover{border-color:#f13f3a;background:rgba(241,63,58,.18);transform:translateY(-50%) scale(1.06)}
+#explore-prev{left:clamp(14px,3vw,36px)}
+#explore-next{right:clamp(14px,3vw,36px)}
+#explore-hint{position:fixed;z-index:28;left:50%;bottom:clamp(18px,3vh,30px);transform:translateX(-50%);font:500 10.5px/1 monospace;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.38);pointer-events:none;white-space:nowrap}
+#explore-preview{position:fixed;inset:0;z-index:40;background:#080809;display:flex;flex-direction:column}
+#explore-preview[hidden]{display:none}
+#explore-preview-close{position:fixed;top:20px;right:24px;z-index:41;background:rgba(10,10,11,.85)}
+#explore-preview-frame{flex:1;width:100%;height:100%;border:0;background:#fff}
+#explore-fallback{position:fixed;inset:0;z-index:27;overflow-y:auto;padding:96px clamp(20px,5vw,64px) 64px;background:radial-gradient(circle at 50% 20%,#1b090a,#0a0a0b 70%)}
+#explore-fallback[hidden]{display:none}
+.fb-head{font-family:'Montserrat',sans-serif;font-weight:800;font-size:clamp(24px,3vw,36px);margin-bottom:24px}
+.fb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;max-width:1100px}
+.fb-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:6px;color:#fff;text-decoration:none;background:rgba(255,255,255,.03)}
+.fb-card img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:3px}
+.fb-card strong{font-family:'Montserrat',sans-serif;font-size:15px}
+.fb-card span{font-size:13px;color:rgba(255,255,255,.7)}
+.fb-card small{font-family:monospace;font-size:11px;color:#f13f3a}
+@media (max-width:700px){#explore-hint{display:none}}
 </style>
 <script>(function () { if (window.__cklnOutbound) return; window.__cklnOutbound = 1; var OWN = ["a1tv.com.ua","aoc.com.ua","apostolic.uno","arhiv.com.ua","ascensio.uno","bohdan.red","boldestvoice.com","burack.com.ua","bxoda.net","cartorg.com.ua","chacki.com","chak.uno","chakbox.com","chakloon.com","chakloon.net","chumak.club","cinefon.com","ckln.top","claroscuro.fans","comm.party","corememo.org","cortex.luxe","cronkite.online","dasa.org.ua","deadcossacks.com","deutschland.com.ua","diakonia.uno","dieva.com.ua","dom.gd","dominica1.com","donats.org","doxx.uno","drakasobaka.com","esmia.org","evolut.top","factograf.com","franteka.com","galabada.com","getmair.com","grenzah.com","grenzhouse.org","guldendorf.com","harper.com.ua","haydamax.com","haydamax.org","hdm.red","hnatiuk.net","hochland.uno","hochrheinbau.com","host.zp.ua","hromly.com","hublcore.com","junkr.party","karllorenz.com","kassero.com","kazhe.online","kontraktova.com","lindenquill.com","madein.com.ua","majdan.org.ua","mayntos.org","media5.com.ua","mib.news","dagkompas.be","leefblik.be","kernblik.nl","rijblik.nl","jejtempo.pl","rytmkraju.pl","prismazilei.ro","ritmuljocului.ro","filocivico.it","riksblick.se","hemlandet.se","stilevivo.it","millennial.ch","mosaic.business","nacree.org","nobel.observer","nomansite.com","openmarketrank.com","orthodoxapostolic.org","orthodoxy.homes","oxogent.com","pankumko.com","panteon.org.ua","patria.uno","pladrom.com","poshtova.com","poulgrenz.com","ptrk.name","reel.pink","reitooza.com","scienceofficial.org","spng.space","sponge.com.ua","sportaurus.com","stmethodius.org","stx.kr.ua","thebizziroute.com","thehonorium.com","toobloid.com","tpeo.uno","trendon.com.ua","uatg.com.ua","udata.stream","unions.org.ua","uokd.org","upsa.org.ua","versiya.review","vindor.com.ua","waldshut.org"]; function own(h) { for (var i = 0; i < OWN.length; i++) { var d = OWN[i]; if (h === d || h.slice(-d.length - 1) === "." + d) return true; } return false; } function source() { var m = document.querySelector("meta[name=outbound-utm-source]"); if (m && m.content) return m.content.trim(); var h = location.hostname.toLowerCase(); if (h.indexOf("www.") === 0) h = h.slice(4); var p = h.split("."); if (p.length > 2 && p[0].length === 2) h = p.slice(1).join("."); return h; } var SRC = source(); function tag(a) { if (a.hasAttribute("data-no-utm")) return; var href = a.getAttribute("href"); if (!href || !/^https?:\/\//i.test(href)) return; var u; try { u = new URL(href); } catch (e) { return; } var h = u.hostname.toLowerCase(); if (h === location.hostname.toLowerCase() || own(h)) return; if (/[?&]utm_source=/i.test(u.search)) return; if (/[?&](X-Amz-|Signature=)/i.test(u.search)) return; u.search += (u.search ? "&" : "?") + "utm_source=" + encodeURIComponent(SRC) + "&utm_medium=referral"; a.setAttribute("href", u.toString()); var r = a.getAttribute("rel"); if (r && /noreferrer/i.test(r)) { r = r.replace(/\s*\bnoreferrer\b/ig, "").trim(); if (r) a.setAttribute("rel", r); else a.removeAttribute("rel"); } } function on(e) { var t = e.target; if (!t || !t.closest) return; var a = t.closest("a[href]"); if (a) tag(a); } document.addEventListener("pointerdown", on, true); document.addEventListener("touchstart", on, { capture: true, passive: true }); document.addEventListener("contextmenu", on, true); document.addEventListener("dragstart", on, true); document.addEventListener("keydown", function (e) { if (e.key === "Enter") on(e); }, true); })();</script></head>
 <body>
@@ -407,6 +436,22 @@ html.panel-open.on-order .nx-aside{opacity:1;visibility:visible;translate:none;t
 <p class="scene-hint" aria-hidden="true">Move cursor to stir the mist</p>
 <p class="credit"><span data-t="model">3D model</span> <a href="https://sketchfab.com/3d-models/creature-monster-3d-by-oscar-creativo-03bff460ebdc4103b42a14d56131db78" target="_blank" rel="noopener">«Creature»</a> — Oscar Creativo, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="license noopener">CC BY 4.0</a></p>
 
+</div>
+<div id="explore-fade" aria-hidden="true"></div>
+<div id="explore-ui" hidden>
+  <button type="button" class="bl" id="explore-back" aria-label="Back to studio"><span class="bl-text"><span>&larr; Back</span><span aria-hidden="true">&larr; Back</span></span></button>
+  <button type="button" class="explore-arrow" id="explore-prev" aria-label="Previous sample site">&lsaquo;</button>
+  <button type="button" class="explore-arrow" id="explore-next" aria-label="Next sample site">&rsaquo;</button>
+  <p id="explore-hint" aria-hidden="true">Use &lsaquo; &rsaquo; arrows to browse &middot; Click screen to open</p>
+  <ul id="explore-a11y-list" class="sr-only" aria-label="Featured sample websites"></ul>
+  <div id="explore-fallback" hidden>
+    <h2 class="fb-head">Sample Work</h2>
+    <div class="fb-grid"></div>
+  </div>
+</div>
+<div id="explore-preview" hidden role="dialog" aria-modal="true" aria-label="Sample site preview">
+  <button type="button" class="bl" id="explore-preview-close"><span class="bl-text"><span>Close &times;</span><span aria-hidden="true">Close &times;</span></span></button>
+  <iframe id="explore-preview-frame" title="Sample site preview"></iframe>
 </div>
 <script src="../assets/js/lenis.min.js"></script>
 <script>
