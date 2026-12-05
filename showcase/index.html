@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aerolattee — Showcase</title>
+<link rel="icon" type="image/png" href="/assets/img/favicon.png">
+<style>
+@font-face{font-family:'Montserrat';src:url('/assets/fonts/montserrat-latin.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Wix Madefor Text';src:url('/assets/fonts/wixmadefortext-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
+
+:root{
+  --wall:#0a0a0b;
+  --page:#0e0c0d;
+  --drawer:#141113;
+  --ink:#ffffff;
+  --ink-60:rgba(255,255,255,.68);
+  --ink-35:rgba(255,255,255,.32);
+  --ink-15:rgba(255,255,255,.14);
+  --accent:#4a0606;
+  --chip-on:#ffffff;
+  --u:min(calc(100vw / 1440), calc(100vh / 900));
+  --w:calc(100vw / 1440);
+}
+@media (max-width:819px),(orientation:portrait) and (max-width:1100px),(orientation:landscape) and (max-height:500px){
+  :root{--u:1px;--w:1px}
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--wall);color:var(--ink);font-family:'Wix Madefor Text',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+
+/* Nav */
+header.nav{position:fixed;top:0;left:0;right:0;height:calc(58 * var(--u));display:flex;align-items:center;padding:0 calc(27 * var(--u));z-index:30;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.nav.solid{background:var(--page);border-bottom-color:var(--ink-15)}
+.nav-logo{font-family:'Montserrat',sans-serif;font-weight:800;font-size:calc(18 * var(--u));letter-spacing:.14em;text-transform:uppercase;margin-right:calc(36 * var(--u))}
+.nav-links{display:flex;gap:calc(22 * var(--u));font-size:max(11px,calc(13.5 * var(--u)))}
+.nav-links a,.nav-links button{opacity:.78;min-height:24px;display:inline-flex;align-items:center;transition:opacity .2s}
+.nav-links a:hover,.nav-links button:hover{opacity:1}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:calc(14 * var(--u))}
+.nav-pill{height:calc(27 * var(--u));min-height:24px;border:1px solid var(--ink-35);border-radius:99px;padding:0 calc(12 * var(--u));font-family:'Montserrat',sans-serif;font-size:max(11px,calc(10.5 * var(--u)));letter-spacing:.08em;display:inline-flex;align-items:center;gap:calc(6 * var(--u));color:var(--ink-60)}
+.nav-icon{width:max(24px,calc(26 * var(--u)));height:max(24px,calc(26 * var(--u)));display:grid;place-items:center;position:relative}
+.badge{position:absolute;top:-2px;right:-4px;min-width:16px;height:16px;border-radius:99px;background:var(--ink);color:var(--wall);font-family:'Montserrat',sans-serif;font-weight:700;font-size:10px;display:grid;place-items:center;padding:0 4px}
+.badge[hidden]{display:none}
+
+/* Gallery */
+main#gallery{position:fixed;inset:0;touch-action:none;cursor:grab}
+main#gallery.grabbing{cursor:grabbing}
+main#gallery.pointer{cursor:pointer}
+main#gallery canvas{display:block;width:100%;height:100%;transition:opacity .3s}
+#veil{position:fixed;inset:0;background:var(--wall);z-index:25;pointer-events:none;transition:opacity .9s ease-out}
+#veil.off{opacity:0}
+
+/* Gallery UI */
+.gui{position:fixed;inset:0;z-index:20;pointer-events:none;transition:opacity .3s,visibility 0s linear .3s}
+.gui.off{opacity:0;visibility:hidden}
+.gui>*{pointer-events:auto}
+.arrows{position:absolute;left:calc(27 * var(--u));top:calc(262 * var(--u));display:flex;flex-direction:column;gap:calc(10 * var(--u))}
+.arr{width:calc(50 * var(--u));height:calc(50 * var(--u));border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;transition:background .25s,color .25s}
+.arr:hover{background:var(--ink);color:var(--wall)}
+.hint{position:absolute;right:calc(27 * var(--u));bottom:calc(68 * var(--u));text-align:right;font-family:'Montserrat',sans-serif;font-size:max(11px,calc(10 * var(--u)));letter-spacing:.12em;line-height:1.65;text-transform:uppercase;color:var(--ink-60)}
+.toggle{position:absolute;right:calc(27 * var(--u));bottom:calc(30 * var(--u));border:1px solid var(--ink-35);border-radius:99px;padding:calc(2 * var(--u));display:flex;gap:calc(2 * var(--u))}
+.toggle button{height:max(24px,calc(22 * var(--u)));padding:0 calc(14 * var(--u));border-radius:99px;font-family:'Montserrat',sans-serif;font-weight:600;font-size:max(11px,calc(9.5 * var(--u)));letter-spacing:.12em;transition:background .2s,color .2s}
+.toggle button.on{background:var(--ink);color:var(--wall)}
+.caption{position:absolute;left:calc(25 * var(--u));bottom:calc(30 * var(--u))}
+.kicker{font-family:'Montserrat',sans-serif;font-size:max(11px,calc(11.5 * var(--u)));letter-spacing:.14em;margin:0 0 calc(10 * var(--u)) calc(3 * var(--u));color:var(--ink-60)}
+.h-row{position:relative;display:flex;align-items:flex-end}
+.h1{font-family:'Montserrat',sans-serif;font-weight:800;font-size:calc(135 * var(--u));line-height:.85;letter-spacing:-.02em;white-space:nowrap;text-transform:uppercase}
+.enter-link{margin-left:calc(28 * var(--u));margin-bottom:calc(9 * var(--u));font-family:'Montserrat',sans-serif;font-weight:600;font-size:max(11px,calc(11 * var(--u)));letter-spacing:.12em;border-bottom:1px solid var(--ink);padding-bottom:2px;min-height:24px;display:inline-flex;align-items:center;white-space:nowrap}
+
+.mask{display:inline-block;overflow:hidden;vertical-align:bottom}
+.mask>span{display:inline-block;animation:rise 1s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes rise{from{transform:translateY(105%)}to{transform:translateY(0)}}
+
+/* Pill */
+.pill{position:fixed;z-index:22;background:var(--ink);color:var(--wall);font-family:'Montserrat',sans-serif;font-weight:700;font-size:max(11px,calc(10 * var(--u)));letter-spacing:.14em;padding:calc(7 * var(--u)) calc(13 * var(--u));border-radius:99px;pointer-events:none;opacity:0;transform:translate(-50%,-50%);transition:opacity .12s}
+.pill.on{opacity:1}
+
+/* Print / Project Page */
+section#page{position:fixed;inset:0;z-index:15;background:var(--page);overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s linear .3s}
+section#page.on{opacity:1;visibility:visible;transition:opacity .3s}
+.pg-wrap{padding-top:calc(96 * var(--w));display:grid;grid-template-columns:calc(712 * var(--w)) calc(638 * var(--w));padding-bottom:calc(80 * var(--w))}
+.pg-left{position:sticky;top:calc(96 * var(--w));padding-left:calc(184 * var(--w));width:calc(544 * var(--w));align-self:start}
+.pg-art{width:calc(360 * var(--w));aspect-ratio:3/4.08;box-shadow:0 0 0 calc(10 * var(--w)) #1c181a,0 calc(2 * var(--w)) calc(24 * var(--w)) rgba(0,0,0,.55);background-color:#1a1517}
+.pg-meta{width:calc(360 * var(--w));margin-top:calc(34 * var(--w));display:flex;align-items:center;justify-content:space-between;font-family:'Montserrat',sans-serif;font-size:max(11px,calc(11 * var(--w)));color:var(--ink-60)}
+.pg-right{opacity:0;transition:opacity .15s}
+.pg-right.on{opacity:1}
+.pg-title{font-family:'Montserrat',sans-serif;font-weight:800;font-size:calc(46 * var(--w));line-height:1;text-transform:uppercase}
+.pg-artist{font-size:calc(19 * var(--w));margin-top:calc(6 * var(--w));color:var(--ink-60)}
+.pg-desc{font-size:calc(14.5 * var(--w));line-height:1.55;color:var(--ink-60);max-width:calc(560 * var(--w));margin-top:calc(16 * var(--w))}
+.pg-price{font-family:'Montserrat',sans-serif;font-weight:700;font-size:calc(16 * var(--w));margin-top:calc(18 * var(--w))}
+.pg-tax{font-size:max(11px,calc(11 * var(--w)));color:var(--ink-60);margin-top:calc(10 * var(--w))}
+.opt-grp{margin-top:calc(21 * var(--w))}
+.opt-lbl{font-family:'Montserrat',sans-serif;font-size:max(11px,calc(10 * var(--w)));letter-spacing:.1em;text-transform:uppercase;margin-bottom:calc(8 * var(--w))}
+.opt-lbl span{color:var(--ink-60);margin-left:8px}
+.chips{display:flex;flex-wrap:wrap;gap:calc(10 * var(--w))}
+.chip{height:max(28px,calc(32 * var(--w)));padding:0 calc(14 * var(--w));border:1px solid var(--ink-35);font-family:'Montserrat',sans-serif;font-size:max(11px,calc(10.5 * var(--w)));display:inline-flex;align-items:center;transition:background .15s,color .15s,border-color .15s}
+.chip.on{background:var(--chip-on);color:var(--wall);border-color:var(--ink);font-weight:700}
+.buy-row{margin-top:calc(36 * var(--w));display:flex;gap:calc(20 * var(--w))}
+.qty{width:calc(100 * var(--w));height:calc(50 * var(--w));border:1px solid var(--ink-35);display:flex;align-items:center;justify-content:space-around;font-family:'Montserrat',sans-serif;font-size:max(12px,calc(13 * var(--w)))}
+.qty button{min-width:24px;min-height:24px}
+.add-btn{flex:1;height:calc(50 * var(--w));background:var(--ink);color:var(--wall);font-family:'Montserrat',sans-serif;font-weight:700;font-size:max(12px,calc(15 * var(--w)));letter-spacing:.12em;text-transform:uppercase;transition:opacity .2s}
+.add-btn:hover{opacity:.88}
+.acc{margin-top:calc(36 * var(--w));border-top:1px solid var(--ink-35)}
+.acc-row{border-bottom:1px solid var(--ink-35)}
+.acc-btn{width:100%;min-height:max(32px,calc(40 * var(--w)));display:flex;align-items:center;justify-content:space-between;font-size:max(13px,calc(15 * var(--w)));padding:8px 0}
+.acc-plus{transition:transform .25s;font-family:'Montserrat',sans-serif}
+.acc-row.open .acc-plus{transform:rotate(45deg)}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .3s ease;font-size:max(12px,calc(13.5 * var(--w)));line-height:1.55;color:var(--ink-60)}
+.acc-row.open .acc-body{max-height:160px;padding-bottom:14px}
+
+.col-band{background:#131012;padding:calc(36 * var(--w)) 0 calc(80 * var(--w)) calc(48 * var(--w));border-top:1px solid var(--ink-15)}
+.col-h{font-family:'Montserrat',sans-serif;font-weight:800;font-size:calc(38 * var(--w));text-transform:uppercase;margin-bottom:calc(28 * var(--w))}
+.col-grid{display:flex;gap:calc(60 * var(--w));flex-wrap:wrap}
+.card{width:calc(168 * var(--w));cursor:pointer}
+.card-img{width:100%;aspect-ratio:3/4;box-shadow:0 0 0 calc(7 * var(--w)) #1c181a;transition:transform .35s cubic-bezier(.2,.7,.2,1);background-color:#1a1517}
+.card:hover .card-img{transform:translateY(calc(-4 * var(--w)))}
+.card-t{font-family:'Montserrat',sans-serif;font-weight:600;font-size:max(12px,calc(14 * var(--w)));margin-top:calc(14 * var(--w))}
+.card-a{font-size:max(11px,calc(13 * var(--w)));color:var(--ink-60);margin-top:2px}
+.card-p{font-family:'Montserrat',sans-serif;font-size:max(11px,calc(11 * var(--w)));margin-top:4px}
+
+/* List */
+section#list{position:fixed;inset:0;z-index:14;background:var(--page);overflow-y:auto;padding:calc(110 * var(--w)) calc(48 * var(--w)) calc(80 * var(--w));opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s linear .3s}
+section#list.on{opacity:1;visibility:visible;transition:opacity .3s}
+.list-h{font-family:'Montserrat',sans-serif;font-weight:800;font-size:calc(38 * var(--w));text-transform:uppercase;margin-bottom:calc(36 * var(--w))}
+.list-grid{display:flex;flex-wrap:wrap;gap:calc(46 * var(--w)) calc(48 * var(--w))}
+
+/* Drawer */
+aside.drawer{position:fixed;top:0;right:0;bottom:0;width:calc(387 * var(--w));max-width:92vw;z-index:40;background:var(--drawer);border-left:1px solid var(--ink-15);padding:calc(28 * var(--w));display:flex;flex-direction:column;transform:translateX(101%);transition:transform .45s cubic-bezier(.1,.85,.2,1)}
+aside.drawer.on{transform:translateX(0)}
+.dr-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.dr-h{font-family:'Montserrat',sans-serif;font-weight:800;font-size:max(20px,calc(26 * var(--w)));text-transform:uppercase}
+.dr-items{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+.dr-empty{text-align:center;margin-top:100px;font-family:'Montserrat',sans-serif;font-size:12px;letter-spacing:.1em;color:var(--ink-60)}
+.dr-item{display:flex;gap:14px;align-items:center}
+.dr-thumb{width:66px;aspect-ratio:3/4;flex-shrink:0;background-color:#1c181a}
+.dr-foot{border-top:1px solid var(--ink-35);padding-top:16px}
+.dr-sub{display:flex;justify-content:space-between;font-family:'Montserrat',sans-serif;font-weight:700;margin-bottom:14px}
+.dr-chk{width:100%;height:50px;background:var(--ink);color:var(--wall);font-family:'Montserrat',sans-serif;font-weight:700;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+
+@media (max-width:819px),(orientation:portrait) and (max-width:1100px),(orientation:landscape) and (max-height:500px){
+  header.nav{height:52px;padding:0 16px}
+  .nav-links,.nav-pill{display:none}
+  .hint{top:62px;left:16px;right:16px;bottom:auto;text-align:left;font-size:11px}
+  .caption{left:14px;bottom:100px}
+  .h1{font-size:min(14vw,12vh)}
+  .h-row{flex-direction:column;align-items:flex-start}
+  .enter-link{margin:12px 0 0}
+  .arrows{left:16px;bottom:24px;top:auto;flex-direction:row}
+  .arr{width:44px;height:44px}
+  .toggle{right:16px;bottom:30px}
+  .pg-wrap{grid-template-columns:1fr;padding:64px 20px 40px}
+  .pg-left{position:static;padding-left:0;width:100%;margin-bottom:28px}
+  .pg-art{width:100%;max-width:420px}
+  .list-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px}
+  .card{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#eq{position:fixed!important;right:clamp(24px,5vw,64px)!important;bottom:clamp(24px,4vh,40px)!important;left:auto!important;top:auto!important;z-index:30!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:99px!important;padding:6px 14px!important;background:rgba(10,10,11,.65)!important;backdrop-filter:blur(6px);display:inline-flex!important;align-items:center;gap:8px;width:auto!important;height:34px!important}#eq::after{content:"SOUND";font-family:Montserrat,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;color:#fff}#eq[aria-pressed="true"]::after{content:"MUTED";opacity:.6}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="veil"></div>
+
+<header class="nav" id="nav">
+  <a class="nav-logo" href="/">AEROLATTEE</a>
+  <nav class="nav-links">
+    <button type="button" id="nav-idx">Showcase</button>
+    <button type="button" id="nav-shop">All Projects</button>
+    <a href="/services/">Services</a>
+    <a href="/contact/">Contact</a>
+  </nav>
+  <div class="nav-right">
+    <a href="/contact/" class="nav-pill" style="color:#fff;border-color:rgba(255,255,255,.45)">Start a Project →</a>
+  </div>
+</header>
+
+<main id="gallery"></main>
+<div style="position:fixed;inset:0;z-index:2;pointer-events:none;background:url('/assets/creature/img/backdrop.webp') center/cover no-repeat;mix-blend-mode:screen;opacity:.35"></div>
+
+<div class="gui" id="gui">
+  <div class="arrows">
+    <button type="button" class="arr" id="prev" aria-label="Previous">←</button>
+    <button type="button" class="arr" id="next" aria-label="Next">→</button>
+  </div>
+  <div class="hint" id="hint">
+    <div class="mask"><span>Scroll or drag to walk round</span></div><br>
+    <div class="mask"><span>Click a project to look closer</span></div>
+  </div>
+  <div class="toggle">
+    <button type="button" id="t-gal" class="on">GALLERY</button>
+    <button type="button" id="t-lst">LIST</button>
+  </div>
+  <div class="caption">
+    <div class="kicker"><span class="mask"><span>YOU ARE WALKING PAST</span></span></div>
+    <div class="h-row">
+      <h1 class="h1"><span class="mask"><span>AEROLATTEE</span></span></h1>
+      <button type="button" class="enter-link" id="enter-col"><span class="mask"><span>EXPLORE PROJECTS →</span></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="pill" id="pill">OPEN PROJECT</div>
+
+<section id="page">
+  <div class="pg-wrap">
+    <div class="pg-left">
+      <div class="pg-art" id="pg-art"></div>
+      <div class="pg-meta"><span>01 / CASE STUDY</span><span>Web · App · AI</span></div>
+    </div>
+    <div class="pg-right" id="pg-right">
+      <h2 class="pg-title" id="pg-title"></h2>
+      <div class="pg-artist" id="pg-artist"></div>
+      <p class="pg-desc" id="pg-desc"></p>
+      <p class="pg-desc" id="pg-about" style="margin-top:12px"></p>
+      <div class="buy-row">
+        <a href="#" id="pg-live" target="_blank" rel="noopener" class="add-btn" style="display:grid;place-items:center">VISIT LIVE SITE ↗</a>
+        <a href="/contact/" class="add-btn" style="display:grid;place-items:center;background:transparent;color:var(--ink);border:1px solid var(--ink-35)">BUILD SOMETHING SIMILAR →</a>
+      </div>
+      <div class="acc">
+        <div class="acc-row open"><button type="button" class="acc-btn"><span>Deliverables &amp; Architecture</span><span class="acc-plus">+</span></button><div class="acc-body">Production-ready codebase, responsive UI, API integrations, and automated deployment pipeline.</div></div>
+        <div class="acc-row"><button type="button" class="acc-btn"><span>AI &amp; Automation</span><span class="acc-plus">+</span></button><div class="acc-body">Custom LLM workflows, RAG pipelines, or voice/chat agents tailored to your business data.</div></div>
+        <div class="acc-row"><button type="button" class="acc-btn"><span>Handover &amp; Support</span><span class="acc-plus">+</span></button><div class="acc-body">Full source code ownership, documentation, and post-launch support.</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-band">
+    <h3 class="col-h">MORE PROJECTS</h3>
+    <div class="col-grid" id="col-grid"></div>
+  </div>
+</section>
+
+<section id="list">
+  <h2 class="list-h">AEROLATTEE — ALL PROJECTS</h2>
+  <div class="list-grid" id="list-grid"></div>
+</section>
+
+<aside class="drawer" id="drawer">
+  <div class="dr-head"><h3 class="dr-h">PROJECT BRIEF</h3><button type="button" id="dr-close" style="font-size:22px">×</button></div>
+  <div class="dr-items" id="dr-items"><div class="dr-empty">NO PROJECTS SAVED YET</div></div>
+  <div class="dr-foot">
+    <div class="dr-sub"><span>Estimated Total</span><span id="dr-tot">₹0</span></div>
+    <a href="/contact/" class="dr-chk" style="display:grid;place-items:center">DISCUSS PROJECT →</a>
+  </div>
+</aside>
+
+<script type="module">
+import * as THREE from 'three';
+
+const PROJECTS = [
+  {img:'/showcase/img/01.jpg',t:'Atelier Vesper',a:'Lighting · Milan',y:'2026',p:35000,d:'Warm chalk, charcoal & terracotta palette with Cormorant Garamond + Plus Jakarta Sans.'},
+  {img:'/showcase/img/02.jpg',t:'Koji & Salt',a:'Dining · Kyoto',y:'2026',p:38000,d:'Rice paper, indigo ink & persimmon palette with Instrument Serif + DM Sans.'},
+  {img:'/showcase/img/03.jpg',t:'Solis Pavilions',a:'Retreats · Marfa',y:'2026',p:42000,d:'Sand dune, espresso & desert ochre palette with Playfair Display + Inter.'},
+  {img:'/showcase/img/04.jpg',t:'Monograph Press',a:'Publishing · Zurich',y:'2026',p:32000,d:'Newsprint, cobalt blue & vermilion palette with Newsreader + Space Grotesk.'},
+  {img:'/showcase/img/05.jpg',t:'Verve Botanicals',a:'Apothecary · Grasse',y:'2026',p:36000,d:'Sage mist, deep plum & copper palette with Fraunces + Plus Jakarta Sans.'},
+  {img:'/showcase/img/06.jpg',t:'Forma Ceramics',a:'Stoneware · Lisbon',y:'2026',p:40000,d:'Obsidian dark mode, raw clay & kiln amber palette with Bodoni Moda + Inter.'},
+  {img:'/showcase/img/07.jpg',t:'Nocturne Sound',a:'Listening Bar · Berlin',y:'2026',p:45000,d:'Midnight navy, champagne & crimson palette with Syne + Inter.'},
+  {img:'/showcase/img/08.jpg',t:'Alpine Thermal',a:'Bathhouse · Vals',y:'2026',p:48000,d:'Slate ice, granite & glacier teal palette with Cormorant Garamond + DM Sans.'},
+  {img:'/showcase/img/09.jpg',t:'Loom & Linen',a:'Tailoring · Antwerp',y:'2026',p:34000,d:'Flax & oxblood heritage palette with Playfair Display + Plus Jakarta Sans.'},
+  {img:'/showcase/img/10.jpg',t:'Kinetic Gallery',a:'Art · Copenhagen',y:'2026',p:44000,d:'Gallery white, signal black & moss-lime palette with Syne + Space Grotesk.'}
+];
+
+function applyDomCrop(el, i){
+  el.style.backgroundImage=`url("${PROJECTS[i].img}")`;
+  el.style.backgroundSize='cover';
+  el.style.backgroundPosition='center';
+  el.style.backgroundRepeat='no-repeat';
+}
+
+const smallQuery = matchMedia('(max-width:819px),(orientation:portrait) and (max-width:1100px),(orientation:landscape) and (max-height:500px)');
+const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const D_BASE = 0.14, STEP = Math.PI*2/36;
+const getD = () => smallQuery.matches ? D_BASE + 0.9*STEP : D_BASE;
+
+// Three.js scene (Aerolattee dark obsidian & crimson-plum theme)
+const galEl = document.getElementById('gallery');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setSize(innerWidth, innerHeight);
+galEl.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x241310);
+scene.fog = new THREE.Fog(0x241310, 8, 36);
+
+const camera = new THREE.PerspectiveCamera(innerWidth>=innerHeight?56:70, innerWidth/innerHeight, 0.05, 100);
+
+function gradTex(stops, w=4, h=256){
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d').createLinearGradient(0,0,0,h);
+  stops.forEach(([p,col])=>g.addColorStop(p,col));
+  c.getContext('2d').fillStyle=g; c.getContext('2d').fillRect(0,0,w,h);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+
+const R=18, RIN=12.2, H=6.2;
+const outerWall = new THREE.Mesh(new THREE.CylinderGeometry(R,R,H,160,1,true), new THREE.MeshBasicMaterial({map:gradTex([[0,'#1c0f0d'],[.25,'#3b201b'],[.65,'#2a1613'],[1,'#140b0a']]), side:THREE.BackSide}));
+outerWall.position.y=H/2; scene.add(outerWall);
+
+const innerWall = new THREE.Mesh(new THREE.CylinderGeometry(RIN,RIN,H,120,1,true), new THREE.MeshBasicMaterial({map:gradTex([[0,'#1e100e'],[.35,'#40231d'],[.8,'#281512'],[1,'#140b0a']]), side:THREE.FrontSide}));
+innerWall.position.y=H/2; scene.add(innerWall);
+
+const floorC=document.createElement('canvas'); floorC.width=1024; floorC.height=1024;
+const fg=floorC.getContext('2d').createRadialGradient(512,512,512*RIN/R,512,512,512);
+fg.addColorStop(0,'#160c0a'); fg.addColorStop(.55,'#2c1714'); fg.addColorStop(1,'#180d0b');
+floorC.getContext('2d').fillStyle=fg; floorC.getContext('2d').fillRect(0,0,1024,1024);
+const floorTex=new THREE.CanvasTexture(floorC); floorTex.colorSpace=THREE.SRGBColorSpace;
+const floor=new THREE.Mesh(new THREE.CircleGeometry(R,160), new THREE.MeshBasicMaterial({map:floorTex}));
+floor.rotation.x=-Math.PI/2; scene.add(floor);
+
+const ceiling=new THREE.Mesh(new THREE.CircleGeometry(R,160), new THREE.MeshBasicMaterial({color:0x0a0a0b, side:THREE.BackSide}));
+ceiling.rotation.x=-Math.PI/2; ceiling.position.y=H; scene.add(ceiling);
+
+const PW=1.36, PH=PW*763/567, PY=1.95;
+const planes=[], groups=[];
+const loader=new THREE.TextureLoader(); loader.crossOrigin='anonymous';
+
+function makeLabelTex(proj){
+  const c=document.createElement('canvas'); c.width=640; c.height=260;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#ffffff';
+  ctx.font='700 46px Montserrat, sans-serif'; ctx.fillText(proj.t, 30, 82);
+  ctx.fillStyle='rgba(255,255,255,0.72)';
+  ctx.font='400 38px "Wix Madefor Text", sans-serif'; ctx.fillText(proj.a, 30, 145);
+  ctx.fillStyle='rgba(255,255,255,0.5)';
+  ctx.font='500 28px Montserrat, sans-serif'; ctx.fillText(`${proj.y} · ₹${proj.p.toLocaleString('en-IN')}`, 30, 205);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+
+const maxAniso=renderer.capabilities.getMaxAnisotropy();
+const textures=PROJECTS.map(pr=>{
+  const t=loader.load(pr.img);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=maxAniso;
+  return t;
+});
+
+const buildGroup=(idx, angle, rad, lookOut)=>{
+  const g=new THREE.Group();
+  g.position.set(rad*Math.cos(angle), 0, rad*Math.sin(angle));
+  if(lookOut) g.lookAt(2*g.position.x, 0, 2*g.position.z);
+  else g.lookAt(0,0,0);
+
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(PW+0.07, PH+0.07, 0.06), new THREE.MeshBasicMaterial({color:0x2b1b1d}));
+  frame.position.set(0, PY, 0.045); g.add(frame);
+
+  const pMesh=new THREE.Mesh(new THREE.PlaneGeometry(PW,PH), new THREE.MeshBasicMaterial({map:textures[idx]}));
+  pMesh.position.set(0, PY, 0.077);
+  pMesh.userData={idx, angle, rad, lookOut};
+  g.add(pMesh); planes.push(pMesh);
+
+  const lbl=new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92*260/640), new THREE.MeshBasicMaterial({map:makeLabelTex(PROJECTS[idx]), transparent:true}));
+  lbl.position.set(-PW/2+0.46, PY-PH/2-0.42, 0.02); g.add(lbl);
+
+  scene.add(g); groups.push(g);
+};
+for(let s=0;s<36;s++) buildGroup(s%PROJECTS.length, s*Math.PI*2/36, 17.98, false);
+for(let k=0;k<24;k++) buildGroup((k+4)%PROJECTS.length, (k+0.5)*Math.PI*2/24, 12.22, true);
+document.fonts.ready.then(()=>{ document.getElementById('veil').classList.add('off'); });
+setTimeout(()=>document.getElementById('veil').classList.add('off'), 3500);
+
+// Camera & walk state
+let th=getD(), target=th, r=15.6, yaw=-0.30, y=1.92, pitch=-0.12;
+let focus=null, glide=null;
+const walkPose=()=>smallQuery.matches ? {r:15.4,yaw:-0.42,y:1.90,pitch:-0.10} : {r:15.6,yaw:-0.30,y:1.92,pitch:-0.12};
+
+function startGlide(to){
+  const from={th,r,yaw,y,pitch};
+  glide={from, to, t0:performance.now(), dur:reduced?0:950};
+}
+function stepBack(){
+  if(!focus) return;
+  focus=null;
+  document.getElementById('pill').classList.remove('on');
+  document.getElementById('hint').innerHTML='<div class="mask"><span>Scroll or drag to walk round</span></div><br><div class="mask"><span>Click a project to look closer</span></div>';
+  const wp=walkPose(); target=th+getD();
+  startGlide({th:target, ...wp});
+}
+
+// Input
+addEventListener('wheel', e=>{
+  if(document.getElementById('page').classList.contains('on')||document.getElementById('list').classList.contains('on')) return;
+  if(focus) stepBack();
+  const dy=e.deltaMode===1?e.deltaY*33:e.deltaY;
+  target-=dy*0.0016;
+},{passive:true});
+
+let drag=null;
+galEl.addEventListener('pointerdown', e=>{
+  drag={x:e.clientX, y:e.clientY, th0:target, moved:false};
+  galEl.classList.add('grabbing');
+});
+addEventListener('pointermove', e=>{
+  if(drag){
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(Math.hypot(dx,dy)>6){ drag.moved=true; if(focus) stepBack(); target=drag.th0+(Math.abs(dx)>Math.abs(dy)?dx:dy)*(smallQuery.matches?0.0042:0.0022); }
+  }
+  const pill=document.getElementById('pill');
+  if(focus && !drag?.moved){
+    const rc=new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1), camera);
+    const hit=rc.intersectObjects(planes)[0];
+    if(hit && hit.object===focus){ pill.style.left=e.clientX+'px'; pill.style.top=e.clientY+'px'; pill.classList.add('on'); }
+    else pill.classList.remove('on');
+  }
+});
+addEventListener('pointerup', e=>{
+  galEl.classList.remove('grabbing');
+  if(!drag) return;
+  const wasMoved=drag.moved; drag=null;
+  if(wasMoved) return;
+  const rc=new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1), camera);
+  const hit=rc.intersectObjects(planes)[0];
+  if(!hit){ if(focus) stepBack(); return; }
+  if(focus===hit.object){ openPage(hit.object.userData.idx); return; }
+  focus=hit.object;
+  const {angle, lookOut}=focus.userData;
+  let a=angle; while(a-th>Math.PI) a-=Math.PI*2; while(a-th<-Math.PI) a+=Math.PI*2;
+  const dist=smallQuery.matches?5.2:4.26, fy=smallQuery.matches?PY-1.05:PY-0.52;
+  target=a;
+  startGlide({th:a, r:lookOut?RIN+dist:R-dist, yaw:lookOut?-Math.PI/2:Math.PI/2, y:fy, pitch:0});
+  document.getElementById('hint').innerHTML='<div class="mask"><span>Click the project to open it</span></div><br><div class="mask"><span>Esc or click away to step back</span></div>';
+});
+
+document.getElementById('prev').onclick=()=>{ if(focus) stepBack(); target=(Math.round((target-getD())/STEP)+1)*STEP+getD(); };
+document.getElementById('next').onclick=()=>{ if(focus) stepBack(); target=(Math.round((target-getD())/STEP)-1)*STEP+getD(); };
+addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    if(document.getElementById('drawer').classList.contains('on')) document.getElementById('drawer').classList.remove('on');
+    else if(document.getElementById('page').classList.contains('on')||document.getElementById('list').classList.contains('on')) closeOverlays();
+    else if(focus) stepBack();
+  }
+  if(e.key==='ArrowRight'||e.key==='ArrowDown') document.getElementById('next').click();
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp') document.getElementById('prev').click();
+});
+
+// UI & Pages
+function openPage(idx){
+  const pr=PROJECTS[idx];
+  document.getElementById('pill').classList.remove('on');
+  document.getElementById('page').classList.add('on');
+  document.getElementById('gui').classList.add('off');
+  document.getElementById('nav').classList.add('solid');
+  document.getElementById('pg-title').textContent=pr.t;
+  document.getElementById('pg-artist').textContent=`${pr.a} · ${pr.y}`;
+  document.getElementById('pg-desc').textContent=pr.d;
+  document.getElementById('pg-about').textContent=`Built by Aerolattee as a custom ${pr.a.split('·')[0].trim()} experience. Engineered for fast load times, responsive layouts across all devices, and seamless user flows.`;
+  document.getElementById('pg-live').href=`https://${pr.t.toLowerCase().replace(/[^a-z0-9]+/g,'')}.aerolattee.com`;
+  applyDomCrop(document.getElementById('pg-art'), idx);
+  document.getElementById('pg-right').classList.add('on');
+  const cg=document.getElementById('col-grid'); cg.innerHTML='';
+  for(let k=1;k<=4;k++){
+    const ci=(idx+k)%PROJECTS.length, cp=PROJECTS[ci];
+    const card=document.createElement('div'); card.className='card';
+    card.innerHTML=`<div class="card-img"></div><div class="card-t">${cp.t}</div><div class="card-a">${cp.a}</div><div class="card-p">₹${cp.p.toLocaleString('en-IN')}</div>`;
+    card.onclick=()=>openPage(ci);
+    cg.appendChild(card);
+    applyDomCrop(card.querySelector('.card-img'), ci);
+  }
+  document.getElementById('page').scrollTop=0;
+}
+function openList(){
+  document.getElementById('list').classList.add('on');
+  document.getElementById('page').classList.remove('on');
+  document.getElementById('gui').classList.add('off');
+  document.getElementById('nav').classList.add('solid');
+  document.getElementById('t-lst').classList.add('on'); document.getElementById('t-gal').classList.remove('on');
+  const lg=document.getElementById('list-grid');
+  if(!lg.children.length){
+    PROJECTS.forEach((pr,i)=>{
+      const card=document.createElement('div'); card.className='card';
+      card.innerHTML=`<div class="card-img"></div><div class="card-t">${pr.t}</div><div class="card-a">${pr.a}</div><div class="card-p">₹${pr.p.toLocaleString('en-IN')}</div>`;
+      card.onclick=()=>{ document.getElementById('list').classList.remove('on'); openPage(i); };
+      lg.appendChild(card);
+      applyDomCrop(card.querySelector('.card-img'), i);
+    });
+  }
+}
+function closeOverlays(){
+  document.getElementById('page').classList.remove('on');
+  document.getElementById('list').classList.remove('on');
+  document.getElementById('gui').classList.remove('off');
+  document.getElementById('nav').classList.remove('solid');
+  document.getElementById('t-gal').classList.add('on'); document.getElementById('t-lst').classList.remove('on');
+}
+
+document.getElementById('t-lst').onclick=openList;
+document.getElementById('nav-shop').onclick=openList;
+document.getElementById('enter-col').onclick=openList;
+document.getElementById('t-gal').onclick=closeOverlays;
+document.getElementById('nav-idx').onclick=closeOverlays;
+
+document.querySelectorAll('.acc-btn').forEach(b=>b.onclick=()=>b.parentElement.classList.toggle('open'));
+
+addEventListener('resize', ()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=innerWidth>=innerHeight?56:70;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+let last=performance.now();
+(function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000, 0.05); last=now;
+  if(glide){
+    const u=glide.dur?Math.min((now-glide.t0)/glide.dur,1):1;
+    const e4=1-Math.pow(1-u,4), e3=1-Math.pow(1-u,3), e2=1-Math.pow(1-u,2);
+    th=glide.from.th+(glide.to.th-glide.from.th)*e4;
+    yaw=glide.from.yaw+(glide.to.yaw-glide.from.yaw)*e2;
+    r=glide.from.r+(glide.to.r-glide.from.r)*e3;
+    y=glide.from.y+(glide.to.y-glide.from.y)*e3;
+    pitch=glide.from.pitch+(glide.to.pitch-glide.from.pitch)*e3;
+    if(u>=1) glide=null;
+  } else if(!focus){
+    th+=reduced?(target-th):(target-th)*(1-Math.exp(-dt/0.36));
+  }
+  const cx=r*Math.cos(th), cz=r*Math.sin(th);
+  const tx=Math.sin(th), tz=-Math.cos(th), nx=Math.cos(th), nz=Math.sin(th);
+  const dx=Math.cos(yaw)*tx+Math.sin(yaw)*nx, dz=Math.cos(yaw)*tz+Math.sin(yaw)*nz;
+  camera.position.set(cx, y, cz);
+  camera.lookAt(cx+dx, y+pitch, cz+dz);
+  renderer.render(scene, camera);
+})(last);
+</script>
+</body>
+</html>
