@@ -27,7 +27,8 @@
 <meta name="twitter:image" content="https://nbg1.your-objectstorage.com/ckln/image-assets/2dfcf2124912cd3263154d5fd7efb4b9b6e1bf0660ebbc5198adc9b0d6395d48.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Aerolattee","url":"https://aerolattee.com/","email":"hello@aerolattee.com","description":"A creative and engineering studio crafting bold digital products, brand identities, web platforms, and AI-driven experiences."}</script>
 <meta name="description" content="Brand identity, product design, web platforms, and AI systems. One dedicated studio from concept to launch and beyond.">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="theme-color" content="#050a14">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050a14'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%232f7bff'/%3E%3C/svg%3E">
 <link rel="icon" type="image/png" href="./assets/img/favicon.png">
 <link rel="icon" href="./favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="./assets/img/apple-touch-icon.png">
@@ -37,7 +38,7 @@
      profile is chosen here, before anything else loads, so the model request
      leaves first instead of queueing behind the scripts that will use it. -->
 <link rel="preload" as="image" type="image/webp" href="./assets/creature/img/backdrop.webp">
-<script>(function(){var n=navigator,l=innerWidth<900||(n.deviceMemory&&n.deviceMemory<4)||(n.connection&&n.connection.saveData),k=document.createElement('link');k.rel='preload';k.as='fetch';k.crossOrigin='anonymous';k.href='./assets/creature/v23/model/creature-'+(l?'lo':'hi')+'.glb';document.head.appendChild(k);document.documentElement.classList.add('js')})();</script>
+<script>(function(){var k=document.createElement('link');k.rel='preload';k.as='fetch';k.crossOrigin='anonymous';k.href='./assets/robot/robot.glb';document.head.appendChild(k);document.documentElement.classList.add('js')})();</script>
 <script type="importmap">{"imports":{"three":"./assets/creature/three-r180/three.module.js","three/addons/":"./assets/creature/three-r180/addons/"}}</script>
 <script type="module">
 import { boot } from './assets/creature/v23/gate.js';
@@ -66,33 +67,27 @@ body{color:#fff;font-family:'Wix Madefor Text',system-ui,sans-serif;-webkit-font
 main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
 .logo{height:auto;display:block}
 .who{line-height:1.5;font-weight:400;letter-spacing:.015em}
-.mail{font-family:'Montserrat',sans-serif;font-weight:700;font-size:clamp(17px,2vw,24px);color:#fff;text-decoration:none;border-bottom:3px solid #fff;padding-bottom:3px;width:max-content;transition:background .2s,color .2s,border-color .2s}
-.mail:hover{background:#fff;color:#0a0a0b;border-color:transparent}
-:focus-visible{outline:2px solid #fff;outline-offset:3px}
-/* sponge.com.ua: the creature instead of the liquid. Until the scene's first
-   frame fades in, the ground is the backdrop's own light roughly painted, so
-   the switch is a sharpening and not a flash from red to black. */
-body{background:radial-gradient(70% 60% at 72% 30%,#4a0606 0%,#1a0304 45%,#0a0a0b 80%) #0a0a0b;background-attachment:fixed}
+.mail{font-family:'Montserrat',sans-serif;font-weight:700;font-size:clamp(17px,2vw,24px);color:#fff;text-decoration:none;border-bottom:3px solid var(--accent);padding-bottom:3px;width:max-content;transition:background .2s,color .2s,border-color .2s}
+.mail:hover{background:var(--accent);color:#fff;border-color:transparent}
+:focus-visible{outline:2px solid var(--accent-soft);outline-offset:3px}
+::selection{background:var(--accent);color:#fff}
+body{background:radial-gradient(70% 60% at 72% 30%,var(--bg-tint) 0%,var(--bg-mid) 45%,var(--bg-dark) 80%) var(--bg-dark);background-attachment:fixed}
 #root canvas{display:block;width:100%;height:100%}
 .first{position:relative}
-/* Toning only where the text stands, never a veil over the whole frame. */
-.first::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(66% 64% at 0% 100%,rgba(10,10,11,.88),rgba(10,10,11,0) 74%)}
+/* Toning only where the text stands, never a veil over the robot. */
+.first::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(66% 64% at 0% 100%,rgba(5,10,20,.9),rgba(5,10,20,0) 74%)}
 main{align-items:flex-start;text-align:left;justify-content:flex-end;gap:clamp(14px,2.2vh,22px);padding-bottom:clamp(10px,4vh,40px);max-width:560px}
 .logo{width:clamp(190px,22vw,340px)}
 .hero-status{display:inline-flex;align-items:center;gap:9px;padding:6px 13px;border-radius:999px;font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.78);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px)}
-.hero-dot{width:6px;height:6px;border-radius:50%;background:#f13f3a;box-shadow:0 0 8px rgba(241,63,58,.9);animation:pulseDot 2.4s ease-in-out infinite}
+.hero-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent-glow);animation:pulseDot 2.4s ease-in-out infinite}
 @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}
 .hero-title{font-family:'Montserrat',sans-serif;font-weight:800;font-size:clamp(28px,3.3vw,52px);line-height:1.02;letter-spacing:-.025em;color:#fff;max-width:14ch;text-wrap:balance}
 .who{max-width:30em;font-size:clamp(14.5px,1.15vw,17px);color:rgba(255,255,255,.76)}
 .hero-caps{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
 .hero-cap{position:relative;display:inline-flex;align-items:center;padding:7px 13px;border-radius:999px;font-size:12px;letter-spacing:.03em;color:rgba(255,255,255,.78);text-decoration:none;background:rgba(255,255,255,.03);transition:color .25s,background .25s,transform .35s var(--e-travel)}
-.hero-cap::before{content:'';position:absolute;inset:0;border:1px solid rgba(255,255,255,.45);border-radius:inherit;-webkit-mask:var(--grain) 0 0/256px;mask:var(--grain) 0 0/256px;pointer-events:none;transition:border-color .25s}
-.hero-cap:hover{color:#fff;background:rgba(255,255,255,.1);transform:translateY(-1px)}
-.hero-cap:hover::before{border-color:#fff}
-.scene-hint{position:absolute;z-index:1;left:50%;bottom:clamp(16px,2.4vh,26px);transform:translateX(-50%);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.32);pointer-events:none;white-space:nowrap;transition:opacity 1s var(--e-fade)}
-html.js .scene-hint{opacity:0}
-html.is-in .scene-hint{opacity:1;transition-delay:.9s}
-html.panel-open .scene-hint{opacity:0!important}
+.hero-cap::before{content:'';position:absolute;inset:0;border:1px solid rgba(74,163,255,.45);border-radius:inherit;-webkit-mask:var(--grain) 0 0/256px;mask:var(--grain) 0 0/256px;pointer-events:none;transition:border-color .25s}
+.hero-cap:hover{color:#fff;background:rgba(47,123,255,.16);transform:translateY(-1px)}
+.hero-cap:hover::before{border-color:var(--accent-soft)}
 /* The licence line: required by CC BY, kept as quiet as it can be and still be
    read (owner, 29.10.2026: "less noticeable"); it comes up under the pointer. */
 .credit{position:absolute;z-index:1;right:clamp(24px,5vw,64px);bottom:clamp(10px,1.8vh,18px);margin:0;font-size:9.5px;line-height:1.4;letter-spacing:.03em;color:rgba(255,255,255,.2);transition:color .4s ease}
@@ -104,7 +99,6 @@ html.panel-open .scene-hint{opacity:0!important}
   .hero-title{font-size:clamp(26px,7.6vw,36px)}
   .hero-caps{gap:6px}
   .hero-cap{font-size:11.5px;padding:6px 11px}
-  .scene-hint{display:none}
   .credit{right:auto;left:clamp(24px,5vw,64px);bottom:10px}
 }
 
@@ -134,7 +128,7 @@ html.is-entering .gate{opacity:0;visibility:hidden;pointer-events:none}
 .bl{--mx:50%;--my:50%;position:relative;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 26px;background:transparent;border:0;border-radius:3.5px;color:#fff;font:500 13px/1 'Wix Madefor Text',system-ui,sans-serif;letter-spacing:.04em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .bl::before,.bl::after{content:'';position:absolute;pointer-events:none;border:1px solid #fff;-webkit-mask:url('./assets/creature/img/grain.png') 0 0/256px repeat;mask:url('./assets/creature/img/grain.png') 0 0/256px repeat}
 .bl::before{inset:0;border-radius:3.5px}
-.bl::after{inset:-4px;border-radius:4.25px;
+.bl::after{inset:-4px;border-radius:4.25px;border-color:var(--accent-soft);
   -webkit-mask:url('./assets/creature/img/grain.png') 0 0/256px repeat,radial-gradient(circle at var(--mx) var(--my),#000 var(--r),transparent calc(var(--r) + 30%));
   -webkit-mask-composite:source-in;
   mask:url('./assets/creature/img/grain.png') 0 0/256px repeat,radial-gradient(circle at var(--mx) var(--my),#000 var(--r),transparent calc(var(--r) + 30%));
@@ -166,8 +160,6 @@ html.js .credit{translate:0 24px}
 html.is-in .credit{translate:none}
 /* The way to the work: the gate's grain button, under the address. */
 .bl--folio{margin-top:clamp(4px,1vh,10px);text-decoration:none;width:max-content}
-/* The fog over the text (creature.js, "veil"): above the page, never in the way. */
-.veil{position:fixed;inset:0;z-index:2;width:100%!important;height:100%!important;pointer-events:none}
 html.is-in .credit{transition-delay:.7s}
 /* The equaliser: the same grain line, beside the wordmark in the bar (owner,
    29.10.2026), a press mutes. */
@@ -179,7 +171,7 @@ html.is-entering .eq:not([hidden]),html.is-in .eq:not([hidden]){opacity:1;transl
    dark frosted glass with the grain line for an edge. The page inside comes
    up child by child; switching pages, the old one lifts away first. Easing:
    Overworld's expo-out for travel, a gentle sine for fades. */
-:root{--e-travel:cubic-bezier(.14,1,.34,1);--e-fade:cubic-bezier(.25,.46,.45,.94);--grain:url('./assets/creature/img/grain.png');--side:clamp(20px,4vw,56px)}
+:root{--accent:#2f7bff;--accent-glow:rgba(47,123,255,.9);--accent-soft:#4aa3ff;--accent-err:#7ab8ff;--bg-tint:#06142e;--bg-mid:#040b18;--bg-dark:#050a14;--e-travel:cubic-bezier(.14,1,.34,1);--e-fade:cubic-bezier(.25,.46,.45,.94);--grain:url('./assets/creature/img/grain.png');--side:clamp(20px,4vw,56px)}
 .top{position:fixed;z-index:4;top:0;left:0;right:0;height:clamp(64px,8vh,84px);display:flex;align-items:center;gap:clamp(16px,3vw,40px);padding:0 var(--side);pointer-events:none}
 .top>*{pointer-events:auto}
 /* The entrance (owner, 29.10.2026): on "with music / without music" every
@@ -228,8 +220,8 @@ html.menu-open .top{z-index:6}
 html.panel-open .panel{transform:none;visibility:visible;transition:transform 1.25s var(--e-travel),visibility 0s}
 .panel::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,9,10,.5),rgba(10,9,10,.84) 22%,rgba(10,9,10,.9));-webkit-backdrop-filter:blur(18px) saturate(.75);backdrop-filter:blur(18px) saturate(.75)}
 .panel-edge{position:absolute;left:0;top:0;bottom:0;width:1px;background:#fff;opacity:.6;-webkit-mask:var(--grain) 0 0/256px;mask:var(--grain) 0 0/256px}
-.panel-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-mask:linear-gradient(to bottom,transparent 0,transparent clamp(56px,7vh,74px),#000 clamp(116px,15vh,150px),#000 calc(100% - clamp(96px,13vh,128px)),transparent 100%);mask:linear-gradient(to bottom,transparent 0,transparent clamp(56px,7vh,74px),#000 clamp(116px,15vh,150px),#000 calc(100% - clamp(96px,13vh,128px)),transparent 100%);scrollbar-width:thin;scrollbar-color:rgba(241,63,58,.55) transparent}
-.panel-scroll::-webkit-scrollbar{width:6px}.panel-scroll::-webkit-scrollbar-thumb{background:rgba(241,63,58,.55)}.panel-scroll::-webkit-scrollbar-track{background:transparent}
+.panel-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-mask:linear-gradient(to bottom,transparent 0,transparent clamp(56px,7vh,74px),#000 clamp(116px,15vh,150px),#000 calc(100% - clamp(96px,13vh,128px)),transparent 100%);mask:linear-gradient(to bottom,transparent 0,transparent clamp(56px,7vh,74px),#000 clamp(116px,15vh,150px),#000 calc(100% - clamp(96px,13vh,128px)),transparent 100%);scrollbar-width:thin;scrollbar-color:rgba(47,123,255,.55) transparent}
+.panel-scroll::-webkit-scrollbar{width:6px}.panel-scroll::-webkit-scrollbar-thumb{background:rgba(47,123,255,.55)}.panel-scroll::-webkit-scrollbar-track{background:transparent}
 .panel-inner{padding:clamp(104px,15vh,150px) clamp(28px,6vw,96px) 150px}
 .panel-close{position:absolute;left:clamp(28px,6vw,96px);bottom:clamp(20px,4vh,40px);text-decoration:none;opacity:0;transition:opacity .6s var(--e-fade)}
 html.panel-open .panel-close{opacity:1;transition-delay:.7s}
@@ -273,11 +265,11 @@ html:not(.js) .panel[data-open]~.first main{display:none}
 .pg-label::before{content:'';position:absolute;left:0;top:0;width:56px;height:1px;background:#fff;opacity:.7;-webkit-mask:var(--grain) 0 0/256px;mask:var(--grain) 0 0/256px}
 .pg-incl{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
 .pg-incl li{position:relative;padding-left:22px;font-size:15px;line-height:1.5;color:rgba(255,255,255,.86)}
-.pg-incl li::before{content:'';position:absolute;left:0;top:.72em;width:12px;height:1px;background:#f13f3a}
+.pg-incl li::before{content:'';position:absolute;left:0;top:.72em;width:12px;height:1px;background:var(--accent)}
 .pg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
 .pg-link{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:13px 0;color:rgba(255,255,255,.86);text-decoration:none;font-size:15.5px;line-height:1.35;transition:color .3s}
 .pg-link::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:#fff;opacity:.28;-webkit-mask:var(--grain) 0 0/256px;mask:var(--grain) 0 0/256px}
-.pg-link i{font-style:normal;color:#f13f3a;transition:translate .5s var(--e-travel)}
+.pg-link i{font-style:normal;color:var(--accent);transition:translate .5s var(--e-travel)}
 .pg-link:hover{color:#fff}
 .pg-link:hover i{translate:6px 0}
 .pg-faq{margin-top:clamp(30px,5vh,52px);display:grid;gap:26px;max-width:62ch}
@@ -307,7 +299,7 @@ html:not(.js) .panel[data-open]~.first main{display:none}
 .pf-chip,.pf-tab{position:relative;cursor:pointer}
 .pf-chip input,.pf-tab input{position:absolute;opacity:0;pointer-events:none}
 .pf-chip input:checked+span{background:#fff;color:#0a0a0b}
-.pf-chip input:focus-visible+span,.pf-tab input:focus-visible+span,.pf-fam:focus-visible{outline:2px solid rgba(241,63,58,.8);outline-offset:3px}
+.pf-chip input:focus-visible+span,.pf-tab input:focus-visible+span,.pf-fam:focus-visible{outline:2px solid rgba(47,123,255,.8);outline-offset:3px}
 .pf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pf-tab span{position:relative;display:block;height:100%;padding:14px 16px;border-radius:14px;transition:background .3s,color .3s}
 .pf-tab b{display:block;font-family:'Montserrat',sans-serif;font-weight:700;font-size:15px;color:#fff;margin-bottom:6px}
@@ -317,17 +309,17 @@ html:not(.js) .panel[data-open]~.first main{display:none}
 .pf-wide{grid-column:1/-1}
 .pf-field input,.pf-field textarea{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.3);color:#fff;font:400 16px/1.5 'Wix Madefor Text',sans-serif;padding:6px 0 10px;border-radius:0;transition:border-color .3s;resize:none;overflow:hidden}
 .pf-field input:focus,.pf-field textarea:focus{outline:0;border-color:#fff}
-.pf-field.is-bad input{border-color:#f13f3a}
+.pf-field.is-bad input{border-color:var(--accent)}
 .pf-f-password input{padding-right:36px}
 .pf-eye{position:absolute;right:0;top:34px;width:28px;height:22px;border:0;background:none;cursor:pointer;opacity:.6;transition:opacity .3s}
 .pf-eye:hover,.pf-eye[aria-pressed=true]{opacity:1}
 .pf-eye::before{content:'';position:absolute;left:4px;top:5px;width:20px;height:12px;border:1px solid #fff;border-radius:50%/60%}
 .pf-eye::after{content:'';position:absolute;left:11px;top:8px;width:6px;height:6px;border-radius:50%;background:#fff}
 .pf-eye[aria-pressed=true]::before{background:linear-gradient(to top right,transparent calc(50% - .5px),#fff calc(50% - .5px),#fff calc(50% + .5px),transparent calc(50% + .5px))}
-.pf-err{min-height:0;margin-top:6px;font-size:12px;color:#ff8a7a}
+.pf-err{min-height:0;margin-top:6px;font-size:12px;color:var(--accent-err)}
 .pf-err:empty{display:none}
 .pf-trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;opacity:0}
-.pf-alert{grid-column:1/-1;font-size:14px;line-height:1.5;color:#ff8a7a}
+.pf-alert{grid-column:1/-1;font-size:14px;line-height:1.5;color:var(--accent-err)}
 .pf-alert:empty{display:none}
 .pf-foot{grid-column:1/-1;display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:4px}
 .pf-foot button{cursor:pointer;font:inherit}
@@ -372,7 +364,7 @@ html.panel-open.on-order .nx-aside{opacity:1;visibility:visible;translate:none;t
 
 @media (prefers-reduced-motion:reduce){.gate,.bl::after,.bl-text>span,html.js main>*,html.js .credit{transition:none}}
 .pf-field:has(input[type="password"]),.pf-f:has(input[type="password"]){display:none!important}
-#eq{position:fixed!important;right:clamp(24px,5vw,64px)!important;bottom:clamp(24px,4vh,40px)!important;left:auto!important;top:auto!important;z-index:30!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:99px!important;padding:6px 14px!important;background:rgba(10,10,11,.65)!important;backdrop-filter:blur(6px);display:inline-flex!important;align-items:center;gap:8px;width:auto!important;height:34px!important}#eq::after{content:"SOUND";font-family:Montserrat,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;color:#fff}#eq[aria-pressed="true"]::after{content:"MUTED";opacity:.6}
+#eq{position:fixed!important;right:clamp(24px,5vw,64px)!important;bottom:clamp(24px,4vh,40px)!important;left:auto!important;top:auto!important;z-index:30!important;border:1px solid rgba(74,163,255,.45)!important;border-radius:99px!important;padding:6px 14px!important;background:rgba(5,10,20,.72)!important;backdrop-filter:blur(6px);display:inline-flex!important;align-items:center;gap:8px;width:auto!important;height:34px!important}#eq::after{content:"SOUND";font-family:Montserrat,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;color:#fff}#eq[aria-pressed="true"]::after{content:"MUTED";color:var(--accent-soft);opacity:.85}
 /* ---- Explore CRT Room ---- */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #explore-fade{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#121011,#050506);transition:opacity .75s cubic-bezier(.4,0,.2,1)}
@@ -408,7 +400,7 @@ html.is-explore #root{pointer-events:auto}
 <div id="root" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="gate-cloud" x="-20%" y="-60%" width="140%" height="220%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4" result="n"/><feComponentTransfer in="n" result="m"><feFuncA id="gate-cloud-a" type="linear" slope="5" intercept="-3"/></feComponentTransfer><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></svg>
 <div class="gate" id="gate">
-<div class="gate-load" role="progressbar" aria-label="Loading" data-ta="loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><svg class="gl-line" viewBox="0 0 1009 178" aria-hidden="true"><text x="504.5" y="132" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="900" font-size="128" letter-spacing="6" fill="none" stroke="#fff" stroke-width="1.4" vector-effect="non-scaling-stroke">AEROLATTEE</text></svg><svg class="gl-fill" viewBox="0 0 1009 178" aria-hidden="true"><text x="504.5" y="132" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="900" font-size="128" letter-spacing="6" fill="#fff">AEROLATTEE</text></svg></div>
+<div class="gate-load" role="progressbar" aria-label="Loading" data-ta="loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><svg class="gl-line" viewBox="0 0 1009 178" aria-hidden="true"><text x="504.5" y="132" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="900" font-size="128" letter-spacing="6" fill="none" stroke="#4aa3ff" stroke-width="1.4" vector-effect="non-scaling-stroke">AEROLATTEE</text></svg><svg class="gl-fill" viewBox="0 0 1009 178" aria-hidden="true"><text x="504.5" y="132" text-anchor="middle" font-family="Montserrat, sans-serif" font-weight="900" font-size="128" letter-spacing="6" fill="#fff">AEROLATTEE</text></svg></div>
 <div class="gate-cta" hidden>
 <button type="button" class="bl" data-music="1" data-t="music_on"><span class="bl-text"><span>Enter with music</span><span aria-hidden="true">Enter with music</span></span></button>
 <button type="button" class="bl bl--quiet" data-music="0" data-t="music_off"><span class="bl-text"><span>Without music</span><span aria-hidden="true">Without music</span></span></button>
@@ -433,8 +425,7 @@ html.is-explore #root{pointer-events:auto}
 <div class="home-acts"><button type="button" class="bl bl--folio" data-about data-t="more"><span class="bl-text"><span>Explore studio</span><span aria-hidden="true">Explore studio</span></span></button><a class="bl bl--quiet" href="/contact/" data-p="/contact/" data-nav><span class="bl-text"><span>Start a project</span><span aria-hidden="true">Start a project</span></span></a></div>
 <a class="mail" href="mailto:hello@aerolattee.com">hello@aerolattee.com</a>
 </main>
-<p class="scene-hint" aria-hidden="true">Move cursor to stir the mist</p>
-<p class="credit"><span data-t="model">3D model</span> <a href="https://sketchfab.com/3d-models/creature-monster-3d-by-oscar-creativo-03bff460ebdc4103b42a14d56131db78" target="_blank" rel="noopener">«Creature»</a> — Oscar Creativo, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="license noopener">CC BY 4.0</a></p>
+<p class="credit">3D model «ROBOT NAME» — AUTHOR, LICENSE</p>
 
 </div>
 <div id="explore-fade" aria-hidden="true"></div>

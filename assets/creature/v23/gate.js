@@ -13,8 +13,7 @@ import { mount } from './creature.js';
 import { pages } from './nav.js';
 
 const ROARS = 4;
-// The first roar lands while the creature is turning in, not after.
-const FIRST_ROAR_AT = 2.6;
+const CREATURE_SOUNDS = true;
 
 function sound(base, withMusic) {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -66,14 +65,7 @@ function sound(base, withMusic) {
   roarBus.connect(roarAn).connect(master);
   const wave = new Float32Array(roarAn.fftSize);
 
-  let buffers = [], last = -1, stopped = false;
-  const loading = Promise.all(
-    Array.from({ length: ROARS }, (_, i) =>
-      fetch(`${base}roar-${i + 1}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)),
-    ),
-  ).then((b) => (buffers = b));
-
-  // One after another, never the same twice running, a breath between.
+  let buffers = [], last = -1, stopped = false, roarStarted = false;
   function next() {
     if (stopped || !buffers.length) return;
     let i;
@@ -85,7 +77,21 @@ function sound(base, withMusic) {
     s.onended = () => setTimeout(next, 250 + Math.random() * 900);
     s.start();
   }
-  loading.then(() => setTimeout(next, FIRST_ROAR_AT * 1000));
+  const loading = CREATURE_SOUNDS
+    ? Promise.all(
+        Array.from({ length: ROARS }, (_, i) =>
+          fetch(`${base}roar-${i + 1}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)),
+        ),
+      ).then((b) => {
+        buffers = b;
+        if (roarStarted) next();
+      })
+    : Promise.resolve();
+  function startRoars() {
+    if (!CREATURE_SOUNDS || roarStarted) return;
+    roarStarted = true;
+    if (buffers.length) next();
+  }
 
   // A hidden tab goes quiet; the reader's own mute stays as they left it.
   let muted = false;
@@ -103,6 +109,7 @@ function sound(base, withMusic) {
     silent,
     get musicPaused() { return music.paused; },
     unlock: unlockAudio,
+    startRoars,
     setExploreMix(inExplore) {
       const now = ctx.currentTime;
       const dur = 1.4;
@@ -245,10 +252,9 @@ export function boot(opts) {
     models: opts.models,
     backdrop: opts.backdrop,
     watch: document.querySelector('.first'),
-    // Fog over the text: a layer above it, see creature.js.
-    // ?noveil: without it — for checking a symptom on someone else's screen.
-    veil: new URLSearchParams(location.search).has('noveil') ? null : { parent: document.body, alpha: 0.18 },
+    veil: null,
     roarLevel: () => (snd ? snd.roarLevel() : 0),
+    onRiseStart() { snd?.startRoars(); },
     onProgress(p) { loaded = p; },
     onEntered() {
       document.documentElement.classList.add('is-in');
@@ -258,7 +264,7 @@ export function boot(opts) {
   sceneReady.then(
     (s) => (scene = window.__creature = s),
     (e) => {
-      console.warn('creature:', e);
+      console.warn('robot:', e);
       gate.hidden = true;
       document.documentElement.classList.add('is-in');
     },
