@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.vscode/
+Gemini_Generated_Image_*
+robot_for_mixamo.*
+emissive.png
