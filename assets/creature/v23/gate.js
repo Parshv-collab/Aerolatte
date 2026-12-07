@@ -13,8 +13,7 @@ import { mount } from './creature.js';
 import { pages } from './nav.js';
 
 const ROARS = 4;
-// The first roar lands while the creature is turning in, not after.
-const FIRST_ROAR_AT = 2.6;
+const CREATURE_SOUNDS = true;
 
 function sound(base, withMusic) {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -43,16 +42,21 @@ function sound(base, withMusic) {
   src.connect(musicGain).connect(musicAn).connect(master);
   let musicOn = false;
   function startMusic() {
-    if (musicOn) return;
-    musicOn = true;
-    music.play().catch(() => {});
-    ctx.resume();
-    musicGain.gain.cancelScheduledValues(ctx.currentTime);
-    musicGain.gain.setValueAtTime(0, ctx.currentTime);
-    musicGain.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 3);
+    ctx.resume().catch(() => {});
+    if (!musicOn) {
+      musicOn = true;
+      musicGain.gain.cancelScheduledValues(ctx.currentTime);
+      musicGain.gain.setValueAtTime(0, ctx.currentTime);
+      musicGain.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 3);
+    }
+    if (music.paused) music.play().catch(() => {});
+  }
+  function unlockAudio() {
+    ctx.resume().catch(() => {});
+    if (musicOn && music.paused && !muted) music.play().catch(() => {});
   }
   if (withMusic) startMusic();
-  ctx.resume();
+  ctx.resume().catch(() => {});
 
   const roarBus = ctx.createGain();
   roarBus.gain.value = 0.9;
@@ -61,14 +65,7 @@ function sound(base, withMusic) {
   roarBus.connect(roarAn).connect(master);
   const wave = new Float32Array(roarAn.fftSize);
 
-  let buffers = [], last = -1, stopped = false;
-  const loading = Promise.all(
-    Array.from({ length: ROARS }, (_, i) =>
-      fetch(`${base}roar-${i + 1}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)),
-    ),
-  ).then((b) => (buffers = b));
-
-  // One after another, never the same twice running, a breath between.
+  let buffers = [], last = -1, stopped = false, roarStarted = false;
   function next() {
     if (stopped || !buffers.length) return;
     let i;
@@ -80,7 +77,21 @@ function sound(base, withMusic) {
     s.onended = () => setTimeout(next, 250 + Math.random() * 900);
     s.start();
   }
-  loading.then(() => setTimeout(next, FIRST_ROAR_AT * 1000));
+  const loading = CREATURE_SOUNDS
+    ? Promise.all(
+        Array.from({ length: ROARS }, (_, i) =>
+          fetch(`${base}roar-${i + 1}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)),
+        ),
+      ).then((b) => {
+        buffers = b;
+        if (roarStarted) next();
+      })
+    : Promise.resolve();
+  function startRoars() {
+    if (!CREATURE_SOUNDS || roarStarted) return;
+    roarStarted = true;
+    if (buffers.length) next();
+  }
 
   // A hidden tab goes quiet; the reader's own mute stays as they left it.
   let muted = false;
@@ -90,7 +101,27 @@ function sound(base, withMusic) {
   });
 
   return {
+    ctx,
+    master,
+    musicGain,
+    roarBus,
     musicAnalyser: musicAn,
+    silent,
+    get musicPaused() { return music.paused; },
+    unlock: unlockAudio,
+    startRoars,
+    setExploreMix(inExplore) {
+      const now = ctx.currentTime;
+      const dur = 1.4;
+      if (musicOn) {
+        musicGain.gain.cancelScheduledValues(now);
+        musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+        musicGain.gain.linearRampToValueAtTime(inExplore ? 0.0 : 0.62, now + dur);
+      }
+      roarBus.gain.cancelScheduledValues(now);
+      roarBus.gain.setValueAtTime(roarBus.gain.value, now);
+      roarBus.gain.linearRampToValueAtTime(inExplore ? 0.0 : 0.9, now + 0.8);
+    },
     startMusic,
     get musicOn() { return musicOn; },
     // Loudness of the roar now sounding, 0..~0.5 (RMS of the waveform).
@@ -165,7 +196,7 @@ function equaliser(btn, an, grainUrl, isMuted) {
 // condense out of noise instead of fading in.
 function reveal(el, ms) {
   const f = document.getElementById('gate-cloud-a');
-  if (!f || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.style.filter = ''; return; }
+  if (!f || false) { el.style.filter = ''; return; }
   const t0 = performance.now();
   el.style.filter = 'url(#gate-cloud)';
   (function step(now) {
@@ -183,6 +214,7 @@ export function boot(opts) {
   const fill = gate.querySelector('.gl-fill');
   const cta = gate.querySelector('.gate-cta');
   const eq = document.getElementById('eq');
+  setTimeout(() => { document.documentElement.classList.add('is-entering', 'is-in'); }, 1500);
   let snd = null, scene = null, ready = false;
 
   // Hover border spreads from where the pointer came in.
@@ -221,10 +253,9 @@ export function boot(opts) {
     models: opts.models,
     backdrop: opts.backdrop,
     watch: document.querySelector('.first'),
-    // Fog over the text: a layer above it, see creature.js.
-    // ?noveil: without it — for checking a symptom on someone else's screen.
-    veil: new URLSearchParams(location.search).has('noveil') ? null : { parent: document.body, alpha: 0.6 },
+    veil: null,
     roarLevel: () => (snd ? snd.roarLevel() : 0),
+    onRiseStart() { snd?.startRoars(); },
     onProgress(p) { loaded = p; },
     onEntered() {
       document.documentElement.classList.add('is-in');
@@ -234,7 +265,7 @@ export function boot(opts) {
   sceneReady.then(
     (s) => (scene = window.__creature = s),
     (e) => {
-      console.warn('creature:', e);
+      console.warn('robot:', e);
       gate.hidden = true;
       document.documentElement.classList.add('is-in');
     },
@@ -245,10 +276,37 @@ export function boot(opts) {
     snd = sound(opts.audio, withMusic);
     document.documentElement.classList.add('is-entering');
     gate.setAttribute('aria-hidden', 'true');
-    const sc = scene || (await sceneReady);
+    let sc = scene;
+    if (!sc) { try { sc = await sceneReady; } catch {} }
     // The pages: home lets the creature in; a deep link opens its page at once.
     const nav = pages({ scene: sc, data: opts.pages });
-    if (nav.start()) sc.enter();
+    if (nav.start()) sc?.enter();
+    else document.documentElement.classList.add('is-in');
+
+    // Lazy-load the CRT monitor room on hover/focus of "Explore studio" (or #explore hash).
+    let explorePromise = null;
+    const loadExplore = () => {
+      if (!explorePromise) {
+        explorePromise = import('./explore.js').then((m) =>
+          m.createExploreController({ creature: sc, audio: snd, grainUrl: opts.grain }),
+        );
+      }
+      return explorePromise;
+    };
+    const exploreBtn = document.querySelector('[data-about]');
+    exploreBtn?.addEventListener('pointerenter', loadExplore, { once: true });
+    exploreBtn?.addEventListener('focusin', loadExplore, { once: true });
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('[data-about]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (document.documentElement.classList.contains('panel-open')) document.querySelector('.panel-x')?.click();
+      loadExplore().then((ctrl) => ctrl.enter(btn));
+    }, true);
+    if (location.hash === '#explore') {
+      loadExplore().then((ctrl) => ctrl.enter(null, { pushHash: false }));
+    }
     // The equaliser is always in the bar: with music it plays the spectrum;
     // without, it lies flat ("pressed" = off) and a press starts the music.
     eq.hidden = false;
@@ -260,15 +318,19 @@ export function boot(opts) {
     };
     label(!withMusic);
     const unlock = () => {
-      if (snd && !snd.musicOn && !snd.muted) {
+      if (!snd) return;
+      snd.unlock?.();
+      if (!snd.musicOn && !snd.muted) {
         snd.startMusic();
         label(false);
       }
-      document.removeEventListener('pointerdown', unlock);
-      document.removeEventListener('keydown', unlock);
+      if (snd.ctx.state === 'running' && (!snd.musicOn || !snd.musicPaused)) {
+        document.removeEventListener('pointerdown', unlock, true);
+        document.removeEventListener('keydown', unlock, true);
+      }
     };
-    document.addEventListener('pointerdown', unlock, { once: true });
-    document.addEventListener('keydown', unlock, { once: true });
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
     eq.addEventListener('click', () => {
       if (!snd.musicOn) {
         snd.startMusic();

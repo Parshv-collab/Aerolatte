@@ -1,3 +1,4 @@
+// Currently disabled: fog and fluid displacement are removed from the active scene.
 // Water for the fog (owner, 29.10.2026: "the fog must behave like water and
 // flow back, as on our spongedigital site"). The same grid fluid as
 // spongedigital.eu's wipe.js — Navier–Stokes after Stam (GPU Gems 38):

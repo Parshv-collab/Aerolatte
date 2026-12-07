@@ -1,17 +1,5 @@
-// sponge.com.ua first screen: the creature in the crimson ruins.
-//
-// Model: "CREATURE MONSTER 3D" by Oscar Creativo, CC BY 4.0 (Sketchfab
-// 03bff460ebdc4103b42a14d56131db78), cut to what this shot ever shows and
-// compressed — see sponge-creature/README.md. The attribution line on the page
-// is a licence condition, not decoration.
-//
-// Layers, back to front: the backdrop image (blurred, slow parallax), drifting
-// fog banks, the creature (its own clip + the head turned towards the
-// pointer), embers. Then bloom for the glowing strokes and embers, and a
-// grade pass: grain, vignette, a touch of fringing at the edges.
-//
-//   import { mount } from './creature.js';
-//   mount(document.getElementById('root'), { models: {...}, backdrop: '...' });
+// First screen: Mixamo-rigged robot with ledge-peek entrance, two-bone IK,
+// articulated neck/head/shoulder lag, emissive visor & chest core, and pointer-follow idle.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -20,13 +8,140 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { SHOTS, LOOK, headTarget, headTurner, splitClip, setClipTimes, frame as lens } from './stage-shots.js';
-import { Flow } from './fluid.js';
+import { SHOTS, LOOK, frame as lens } from './stage-shots.js';
 
-const INK = new THREE.Color(0x0a0a0b); // the page's dusk: the bottom must land here
-const FOG = new THREE.Color(0x1a0405);
+// ---- Model & bone map ----
+const ROBOT_MODEL_PATH = './assets/robot/robot.glb';
 
-// Critically damped spring towards a target; frame-rate independent.
+const BONES = {
+  hips: 'mixamorig:Hips',
+  spine: 'mixamorig:Spine',
+  spine1: 'mixamorig:Spine1',
+  chest: 'mixamorig:Spine2',
+  neck: 'mixamorig:Neck',
+  head: 'mixamorig:Head',
+  headTop: 'mixamorig:HeadTop_End',
+  leftShoulder: 'mixamorig:LeftShoulder',
+  leftArm: 'mixamorig:LeftArm',
+  leftForeArm: 'mixamorig:LeftForeArm',
+  leftHand: 'mixamorig:LeftHand',
+  rightShoulder: 'mixamorig:RightShoulder',
+  rightArm: 'mixamorig:RightArm',
+  rightForeArm: 'mixamorig:RightForeArm',
+  rightHand: 'mixamorig:RightHand',
+};
+
+const REQUIRED_BONES = [
+  'hips', 'spine', 'chest', 'neck', 'head',
+  'leftArm', 'leftForeArm', 'leftHand',
+  'rightArm', 'rightForeArm', 'rightHand',
+];
+
+// ---- Poses (rotation deltas [rx, ry, rz] for spine/neck/head/shoulders; arms use world-space aimBone) ----
+const POSES = {
+  looming: {
+    spine: [0.02, 0.0, 0.0],
+    spine1: [0.03, 0.0, 0.0],
+    chest: [0.03, 0.0, 0.0],
+    neck: [-0.02, 0.0, 0.0],
+    head: [-0.02, 0.0, 0.0],
+    leftShoulder: [0.0, 0.0, 0.0],
+    rightShoulder: [0.0, 0.0, 0.0],
+  },
+  peek: {
+    spine: [0.10, 0.0, 0.0],
+    spine1: [0.08, 0.0, 0.0],
+    chest: [0.06, 0.0, 0.0],
+    neck: [-0.08, 0.0, 0.0],
+    head: [0.06, 0.0, 0.0],
+    leftShoulder: [0.0, 0.0, 0.0],
+    rightShoulder: [0.0, 0.0, 0.0],
+  },
+};
+
+// ---- Entrance choreography timings & heights (seconds / metres) ----
+const ENTRANCE = {
+  gripEnd: 0.9,
+  peekEnd: 2.2,
+  lookEnd: 4.6,
+  riseEnd: 7.2,
+  HAND_ABOVE_EDGE_PX: 82, // knuckles & curled fingertips above bottom edge
+  handSpreadScale: 0.89,  // <= 1.0 keeps hands at or inside shoulder width
+  handDepthZ: 0.22,
+  peekHeight: 0.09,       // only head & top of shoulders clear the ledge during peek
+  finalOffsetX: 0.14,
+  finalOffsetY: 0.05,
+  faceUserOffset: -0.06,  // slight offset from dead-on camera facing (0 = dead-on)
+  modelHeight: 1.15,
+};
+
+// ---- Emissive glow attachments (local to head & chest bones) ----
+const GLOW_PARTS = {
+  visor: {
+    pos: [0.0, 0.08, 0.13],
+    size: [0.55, 0.11], // scaled by headTop height
+    color: 0x38a8ff,
+    lightIntensity: 1.6,
+    lightDistance: 0.9,
+  },
+};
+
+// ---- Chest reactor core (UV-painted emissive + recessed lens + short-range rim light) ----
+const CORE_ENABLED = true;
+const CORE = {
+  pos: [0.0, -0.052, 0.152], // starting offset from Spine2 for raycast
+  CORE_UV_RADIUS: 0.018,     // UV-space radius of painted glow
+  CORE_UV_ASPECT: 1.0,       // X/Y aspect ratio if UV island is stretched
+  emissiveStrength: 1.15,    // base emissiveIntensity multiplier
+  lensRadius: 0.016,         // recessed lens radius (m)
+  lensInset: 0.006,          // recessed behind rim plane (5-10 mm)
+  color: 0x4aa3ff,
+  hotColor: 0xdff4ff,
+  baseBrightness: 0.78,
+  pulseHz: 0.75,
+  flickerInterval: [1.5, 5.0],
+  flickerDepth: [0.1, 0.3],
+  lightIntensity: 0.40,      // short-range rim light
+  lightDistance: 0.04,       // tight falloff right around socket rim
+  lightOffset: 0.02,         // 2 cm in front of socket
+  pointerBoost: true,
+};
+
+const THEME = {
+  ink: 0x050a14,
+  envBottom: 0x050608,
+  envTop: 0x16181d,
+  envGlow: 0x262a33,
+  rim: 0xd8e2ef,
+  key: 0xfff8ee,
+  hemiSky: 0x2c3038,
+  hemiGround: 0x08090c,
+  emberA: 0x2f7bff,
+  emberB: 0x5cc8ff,
+  glintA: 0x3a9cff,
+  glintB: 0x80e0ff,
+};
+
+const INK = new THREE.Color(THEME.ink);
+
+// ---- Easing & math helpers ----
+const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const seg = (t, a, b) => clamp01((t - a) / Math.max(1e-5, b - a));
+const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeOutQuart = (t) => 1 - Math.pow(1 - clamp01(t), 4);
+const easeInOutCubic = (t) => {
+  t = clamp01(t);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+};
+const smootherstep = (t) => {
+  t = clamp01(t);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+const easeOutBack = (t, s = 1.70158) => {
+  t = clamp01(t) - 1;
+  return 1 + (s + 1) * t * t * t + s * t * t;
+};
+
 function spring(state, target, omega, dt) {
   const x = state.x - target, v = state.v;
   const e = Math.exp(-omega * dt);
@@ -35,11 +150,9 @@ function spring(state, target, omega, dt) {
   return state.x;
 }
 
-// ---------------------------------------------------------------- backdrop
-// The image covers the screen around a focus point (the glow), so the
-// phone's tall crop keeps the light instead of the left-hand rocks. It is
-// sampled at a raised mip with a few taps: the lens is focused on the head,
-// the ruins are metres behind it.
+const stripColons = (s) => String(s || '').replace(/:/g, '');
+
+// ---- Backdrop shader (blue theme, no fog) ----
 function backdropMesh(tex) {
   const mat = new THREE.ShaderMaterial({
     depthTest: false,
@@ -67,22 +180,21 @@ function backdropMesh(tex) {
         float va = uView.x / uView.y, ia = uImg.x / uImg.y;
         vec2 s = va > ia ? vec2(1.0, ia / va) : vec2(va / ia, 1.0);
         s /= uZoom;
-        // Slide the window towards the focus as far as the cover allows.
         vec2 lo = s * 0.5, hi = 1.0 - s * 0.5;
         vec2 c = clamp(uFocus, lo, hi) + uShift * (hi - lo);
         vec2 uv = c + (vUv - 0.5) * s;
         vec2 px = 1.0 / uImg;
-        vec3 col = vec3(0.0);
+        vec3 raw = vec3(0.0);
         for (int i = 0; i < 6; i++) {
           float a = float(i) * 2.39996;
-          col += textureLod(map, uv + vec2(cos(a), sin(a)) * px * 3.0, 1.6).rgb;
+          raw += textureLod(map, uv + vec2(cos(a), sin(a)) * px * 3.0, 1.6).rgb;
         }
-        col /= 6.0;
-        // The glow breathes, slower than the creature does.
+        raw /= 6.0;
+        float lum = dot(raw, vec3(0.299, 0.587, 0.114));
+        vec3 col = mix(vec3(0.015, 0.032, 0.075), vec3(0.11, 0.36, 0.85), smoothstep(0.03, 0.68, lum));
         float glow = smoothstep(0.55, 0.0, distance(uv, uFocus));
         col *= 1.0 + glow * 0.12 * sin(uTime * 0.35);
-        // Lower quarter into the page's dusk, so the scroll into the works is seamless.
-        col = mix(col, uInk, smoothstep(0.42, 0.0, vUv.y) * 0.92);
+        col = mix(col, uInk, smoothstep(0.45, 0.0, vUv.y) * 0.94);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -93,107 +205,7 @@ function backdropMesh(tex) {
   return m;
 }
 
-// ---------------------------------------------------------------- fog banks
-// Two layers over the whole frame (owner, 28.10.2026: "fog — one layer
-// behind it, another in front, always moving"). Each is a camera-facing plane
-// re-placed every frame at its own depth and sized past the frame edges, so
-// the creature stands between them: the back one between it and the ruins,
-// the front one between it and the viewer. Domain-warped fbm, drifting
-// sideways and churning in place at once; the front layer keeps to the lower
-// part of the frame so the face stays clear.
-const FOG_FRAG = /* glsl */ `
-  uniform float uTime, uAlpha, uSeed, uFront, uDrift, uAspect;
-  uniform vec3 uColor, uLit;
-  uniform sampler2D uFlow;
-  uniform vec2 uRes;
-  varying vec2 vUv;
-  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-    return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-  float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a*n(p); p = p*2.03 + 17.1; a *= 0.5; } return s; }
-  void main() {
-    // The noise is laid out by the layer's own proportions: with a fixed 2.6×1.5
-    // a tall phone frame squeezed the fog sideways (owner, 29.10.2026).
-    vec2 sc = vec2(1.5 * uAspect, 1.5);
-    vec2 p = vUv * sc + uSeed;
-    // Water (front layers only, fluid.js): the fog is read from where the
-    // flow has carried it from — pushed aside, swirled, and running back as
-    // the displacement relaxes. Nothing is erased (owner, 29.10.2026).
-    float moved = 0.0;
-    if (uFront > 0.5) {
-      // Read smoothed over a few cells of the 128 grid and capped: a raw read
-      // of a sharp field folded the fog onto itself in saw-toothed bands
-      // under a fast hand (owner, 29.10.2026: "the fog goes zigzag").
-      vec2 fu = gl_FragCoord.xy / uRes, o = vec2(1.6 / 128.0);
-      vec2 D = texture2D(uFlow, fu).xy * 0.36
-        + (texture2D(uFlow, fu + vec2(o.x, 0.0)).xy + texture2D(uFlow, fu - vec2(o.x, 0.0)).xy
-         + texture2D(uFlow, fu + vec2(0.0, o.y)).xy + texture2D(uFlow, fu - vec2(0.0, o.y)).xy) * 0.16;
-      float dl = length(D);
-      D *= min(1.0, 0.045 / max(dl, 1e-5));
-      p -= D * sc * 2.3;
-      moved = length(D);
-    }
-    float t = uTime * uDrift;
-    vec2 q = vec2(fbm(p + vec2(t * 0.6, t * 0.15)), fbm(p + vec2(-t * 0.45, 3.1 + t * 0.2)));
-    float d = fbm(p + 1.9 * q + vec2(t * 1.3, -t * 0.25));
-    // Back: veils over the whole frame, heavier low. Front: wisps that rise
-    // from the bottom edge and are gone by the middle of the frame.
-    float back = smoothstep(0.24, 0.64, d) * mix(1.0, 0.78, smoothstep(0.25, 0.95, vUv.y));
-    float front = smoothstep(0.24, 0.62, d) * smoothstep(0.96, 0.10, vUv.y);
-    float a = mix(back, front, uFront) * uAlpha * (1.0 - min(0.2, moved * 1.5));
-    // Lit from the glow: towards the upper right the fog takes its red.
-    vec3 col = mix(uColor, uLit, smoothstep(0.2, 1.1, vUv.x * 0.7 + vUv.y * 0.5) * d);
-    gl_FragColor = vec4(col, a);
-  }`;
-
-function fogLayer({ alpha, color, lit, seed, front, drift }) {
-  const mat = new THREE.ShaderMaterial({
-    // Depth-tested: the back layer must stay behind the creature.
-    transparent: true,
-    depthWrite: false,
-    fog: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uAlpha: { value: alpha },
-      uSeed: { value: seed },
-      uFront: { value: front ? 1 : 0 }, uAspect: { value: 1.73 },
-      uDrift: { value: drift },
-      uFlow: { value: null },
-      uRes: { value: new THREE.Vector2(1, 1) },
-      uColor: { value: new THREE.Color(color) },
-      uLit: { value: new THREE.Color(lit) },
-    },
-    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: FOG_FRAG,
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-  m.frustumCulled = false;
-  return m;
-}
-
-// Put a layer square to the lens at a distance, covering the frame with room
-// for the view offset and the pointer's drift.
-const _fwd = new THREE.Vector3();
-// Centred on the VISIBLE frame, not on the lens axis: the frame is shifted by
-// the view offset (a third of the screen in the mirrored shot), and a layer
-// hung on the axis left the far edge without fog — a bare strip on the right
-// while the creature left the mirrored shot (owner, 29.10.2026).
-const _right = new THREE.Vector3(), _up = new THREE.Vector3();
-function hang(layer, camera, dist, sx = 0, sy = 0) {
-  camera.getWorldDirection(_fwd);
-  _right.setFromMatrixColumn(camera.matrixWorld, 0);
-  _up.setFromMatrixColumn(camera.matrixWorld, 1);
-  const hgt = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
-  const wid = hgt * camera.aspect;
-  layer.position.copy(camera.position).addScaledVector(_fwd, dist)
-    .addScaledVector(_right, -sx * wid).addScaledVector(_up, sy * hgt);
-  layer.quaternion.copy(camera.quaternion);
-  layer.scale.set(wid * 1.35, hgt * 1.35, 1);
-}
-
-// ---------------------------------------------------------------- embers
-// Three calibres, as the station's stars taught: a few large out-of-focus
-// discs near the lens, a readable middle, dust. Only the middle flickers.
+// ---- Ambient sparks & flyers ----
 function embers(count) {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
@@ -209,11 +221,17 @@ function embers(count) {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uCenter: { value: new THREE.Vector3() } },
+    uniforms: {
+      uTime: { value: 0 },
+      uPx: { value: 1 },
+      uCenter: { value: new THREE.Vector3() },
+      uColA: { value: new THREE.Color(THEME.emberA) },
+      uColB: { value: new THREE.Color(THEME.emberB) },
+    },
     vertexShader: /* glsl */ `
       attribute vec4 seed;
       uniform float uTime, uPx;
-      uniform vec3 uCenter;
+      uniform vec3 uCenter, uColA, uColB;
       varying float vA; varying float vSoft; varying vec3 vCol;
       void main() {
         vec3 p = position;
@@ -228,10 +246,8 @@ function embers(count) {
         gl_PointSize = size * uPx * (2.2 / -mv.z);
         vSoft = big;
         float flick = mix(1.0, 0.55 + 0.45 * sin(uTime * (3.0 + seed.z * 5.0) + seed.x * 20.0), mid);
-        // Out-of-focus discs stay faint: at .16 one landing on the lit skin
-        // read as a pale blot, not as an ember near the lens (phone, 28.10).
         vA = sin(life * 3.14159) * flick * mix(0.55, 0.9, mid) * mix(1.0, 0.07, big);
-        vCol = mix(vec3(1.0, 0.25, 0.2), vec3(1.0, 0.48, 0.3), seed.z);
+        vCol = mix(uColA, uColB, seed.z);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -248,18 +264,11 @@ function embers(count) {
   return pts;
 }
 
-// Sparks past the lens (owner, 29.10.2026): half-transparent, out of focus,
-// a glint more than a dot, flying by one at a time and often, not as a
-// pattern. Each has its own period and is out only a part of it, so they
-// come irregularly. They live in the camera's own space (placed on the camera
-// every frame): x, y in fractions of the half frame, z in metres before it.
 function flyers(count) {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     pos.set([Math.random() * 2 - 1, 0, -(0.45 + Math.random() * 1.1)], i * 3);
-    // Quick (owner, 29.10.2026: "much faster"): across the frame in 0.5–1.3 s,
-    // one every 2.5–6 s each, so as often as before.
     seed.set([Math.random(), 2.5 + Math.random() * 3.5, Math.random(), Math.random()], i * 4);
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -269,13 +278,20 @@ function flyers(count) {
     depthWrite: false,
     depthTest: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uTan: { value: 0.4 }, uAspect: { value: 1.6 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uPx: { value: 1 },
+      uTan: { value: 0.4 },
+      uAspect: { value: 1.6 },
+      uColA: { value: new THREE.Color(THEME.glintA) },
+      uColB: { value: new THREE.Color(THEME.glintB) },
+    },
     vertexShader: /* glsl */ `
       attribute vec4 seed;
       uniform float uTime, uPx, uTan, uAspect;
+      uniform vec3 uColA, uColB;
       varying float vA; varying float vAng; varying vec3 vCol;
       void main() {
-        // seed: x offset, y period, z drift, w size. Out for a fifth of the period.
         float ph = fract(uTime / seed.y + seed.x);
         float u = ph / 0.22;
         float on = step(u, 1.0);
@@ -291,7 +307,7 @@ function flyers(count) {
         gl_PointSize = (14.0 + seed.w * 26.0) * uPx * (0.9 / d);
         vAng = atan(2.4 * hy, dx * hx);
         vA = on * pow(sin(u * 3.14159), 1.5) * mix(0.18, 0.34, seed.w);
-        vCol = mix(vec3(1.0, 0.42, 0.24), vec3(1.0, 0.66, 0.42), seed.z);
+        vCol = mix(uColA, uColB, seed.z);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -301,7 +317,6 @@ function flyers(count) {
         q.y = -q.y;
         float c = cos(vAng), s = sin(vAng);
         q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
-        // Drawn out along its flight: a streak of light, not a disc.
         float d = length(vec2(q.x, q.y * 3.6)) * 2.0;
         float glow = pow(smoothstep(1.0, 0.0, d), 1.6);
         float core = smoothstep(0.35, 0.0, d) * 0.6;
@@ -314,7 +329,6 @@ function flyers(count) {
   return pts;
 }
 
-// ---------------------------------------------------------------- grade
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -328,8 +342,6 @@ const GradeShader = {
     uniform float uTime, uGrain;
     uniform vec2 uRes;
     varying vec2 vUv;
-    // Integer hash (pcg3d): the sin() hash runs out of precision on large
-    // pixel coordinates and shows structure on some GPUs.
     uvec3 pcg(uvec3 v) {
       v = v * 1664525u + 1013904223u;
       v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -340,20 +352,10 @@ const GradeShader = {
     void main() {
       vec2 c = vUv - 0.5;
       float r2 = dot(c, c);
-      // Fringing only towards the corners, where a real lens would show it.
       vec2 off = c * r2 * 0.012;
       vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
-      // A quarter of the colour out (owner: "mute the colours a little").
-      col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.74);
-      col *= mix(1.0, 0.42, smoothstep(0.08, 0.62, r2 * 1.5));
-      // Film grain, here and not as a page layer (owner, 29.10.2026, "strobe"):
-      // the Sowa-style layer swapped a whole-screen picture sixteen times a
-      // second, and a frame where the new one was not decoded yet left the
-      // screen without it — the brightness of the whole frame jumped. In the
-      // shader the noise changes 24 times a second (film), per pixel, with
-      // the same mean, so the frame as a whole never flickers. Grey noise mixed
-      // in at .067 — the Sowa layer's look at the owner's two-thirds-lighter
-      // strength.
+      col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.92);
+      col *= mix(1.0, 0.44, smoothstep(0.12, 0.68, r2 * 1.4));
       uvec3 r = pcg(uvec3(uvec2(vUv * uRes), uint(floor(uTime * 24.0))));
       vec3 f = vec3(r) / 4294967295.0;
       float g = (f.x + f.y + f.z) / 3.0;
@@ -362,56 +364,138 @@ const GradeShader = {
     }`,
 };
 
+// ---- World-Space Bone Aiming & Two-Bone Elbow Solver ----
+const _ik = {
+  pA: new THREE.Vector3(), pB: new THREE.Vector3(), pC: new THREE.Vector3(),
+  d1: new THREE.Vector3(), d2: new THREE.Vector3(), tgtDir: new THREE.Vector3(),
+  poleDir: new THREE.Vector3(), desiredMid: new THREE.Vector3(),
+  qWorld: new THREE.Quaternion(), qParent: new THREE.Quaternion(), qDelta: new THREE.Quaternion(),
+  mBasis: new THREE.Matrix4(), xAx: new THREE.Vector3(), yAx: new THREE.Vector3(), zAx: new THREE.Vector3(),
+};
+
+function aimBone(bone, childBone, targetWorldPos, weight = 1.0) {
+  if (!bone || !childBone || weight <= 0.001) return;
+  bone.updateWorldMatrix(true, false);
+  childBone.updateWorldMatrix(true, false);
+  bone.getWorldPosition(_ik.pA);
+  childBone.getWorldPosition(_ik.pB);
+
+  _ik.d1.subVectors(_ik.pB, _ik.pA);
+  _ik.d2.subVectors(targetWorldPos, _ik.pA);
+  if (_ik.d1.lengthSq() < 1e-8 || _ik.d2.lengthSq() < 1e-8) return;
+  _ik.d1.normalize();
+  _ik.d2.normalize();
+
+  _ik.qDelta.setFromUnitVectors(_ik.d1, _ik.d2);
+  bone.getWorldQuaternion(_ik.qWorld);
+  _ik.qWorld.premultiply(_ik.qDelta);
+  if (bone.parent) {
+    bone.parent.getWorldQuaternion(_ik.qParent);
+    _ik.qDelta.copy(_ik.qParent).invert().multiply(_ik.qWorld);
+  } else {
+    _ik.qDelta.copy(_ik.qWorld);
+  }
+  bone.quaternion.slerp(_ik.qDelta, clamp01(weight));
+  bone.updateWorldMatrix(true, true);
+}
+
+function computeElbowTarget(shoulderPos, handTarget, l1, l2, poleDirWorld, outElbow) {
+  _ik.tgtDir.subVectors(handTarget, shoulderPos);
+  const rawDist = _ik.tgtDir.length();
+  const minD = Math.abs(l1 - l2) + 1e-4;
+  const maxD = (l1 + l2) - 1e-4;
+  const dist = Math.max(minD, Math.min(maxD, rawDist));
+  if (rawDist < 1e-6) _ik.tgtDir.set(0, -1, 0);
+  else _ik.tgtDir.divideScalar(rawDist);
+
+  const cosA = THREE.MathUtils.clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+
+  _ik.poleDir.copy(poleDirWorld).addScaledVector(_ik.tgtDir, -poleDirWorld.dot(_ik.tgtDir));
+  if (_ik.poleDir.lengthSq() < 1e-6) _ik.poleDir.set(0, 0, -1);
+  _ik.poleDir.normalize();
+
+  outElbow.copy(shoulderPos)
+    .addScaledVector(_ik.tgtDir, l1 * cosA)
+    .addScaledVector(_ik.poleDir, l1 * sinA);
+  return outElbow;
+}
+
+function orientHandOnLedge(handBone, fingerRefBone, bindLocalFwd, forwardWorld, upWorld, weight = 1.0) {
+  if (!handBone || weight <= 0.001) return;
+  handBone.updateWorldMatrix(true, false);
+  // Aim hand's finger axis toward forwardWorld, then twist so palm faces down (hand up -> upWorld)
+  if (fingerRefBone) {
+    aimBone(handBone, fingerRefBone, handBone.getWorldPosition(_ik.pA).clone().add(forwardWorld), weight);
+  }
+  handBone.updateWorldMatrix(true, false);
+  handBone.getWorldQuaternion(_ik.qWorld);
+  // Align local up (0, 1, 0) or twist around forwardWorld toward upWorld
+  _ik.zAx.copy(forwardWorld).normalize();
+  _ik.xAx.crossVectors(upWorld, _ik.zAx).normalize();
+  _ik.yAx.crossVectors(_ik.zAx, _ik.xAx).normalize();
+  _ik.mBasis.makeBasis(_ik.xAx, _ik.yAx, _ik.zAx);
+  const qTargetWorld = _ik.qDelta.setFromRotationMatrix(_ik.mBasis);
+  if (bindLocalFwd) qTargetWorld.multiply(bindLocalFwd);
+  if (handBone.parent) {
+    handBone.parent.getWorldQuaternion(_ik.qParent);
+    qTargetWorld.premultiply(_ik.qParent.invert());
+  }
+  handBone.quaternion.slerp(qTargetWorld, clamp01(weight));
+  handBone.updateWorldMatrix(true, true);
+}
+
 // ---------------------------------------------------------------- mount
 export async function mount(root, opts) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = false;
   const narrow = () => innerWidth < innerHeight * 1.05;
   const nav = navigator;
   const light = innerWidth < 900 || (nav.deviceMemory && nav.deviceMemory < 4) || nav.connection?.saveData;
-  const modelUrl = light ? opts.models.lo : opts.models.hi;
 
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
-  // Pixel density: capped, then trimmed live by frame time (see frame()).
-  // Measured on a GTX 1050 Ti: 1920×1080 at density 1 holds the display rate,
-  // at 1.5 it falls to 29 fps — the fill rate, not the model, is the cost.
   const dprCap = Math.min(devicePixelRatio, light ? 1.25 : 1.5);
   let dprScale = 1;
   renderer.setPixelRatio(dprCap);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.04;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(FOG, 0.16);
+  scene.background = INK;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
 
-  // Image-based light from a dark red room: a crimson upper back, near-black
-  // floor. RoomEnvironment would have lit the scales like a studio.
   const envScene = new THREE.Scene();
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
+    uniforms: {
+      uBot: { value: new THREE.Color(THEME.envBottom) },
+      uTop: { value: new THREE.Color(THEME.envTop) },
+      uGlow: { value: new THREE.Color(THEME.envGlow) },
+    },
     vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec3 vP; void main(){ vec3 d = normalize(vP);
-      vec3 col = mix(vec3(0.012, 0.004, 0.004), vec3(0.32, 0.05, 0.04), smoothstep(-0.2, 0.8, d.y));
-      col += vec3(0.9, 0.16, 0.1) * pow(max(dot(d, normalize(vec3(-0.7, 0.45, -0.55))), 0.0), 6.0);
+    fragmentShader: `varying vec3 vP; uniform vec3 uBot, uTop, uGlow; void main(){ vec3 d = normalize(vP);
+      vec3 col = mix(uBot, uTop, smoothstep(-0.2, 0.8, d.y));
+      col += uGlow * pow(max(dot(d, normalize(vec3(-0.7, 0.45, -0.55))), 0.0), 6.0);
       gl_FragColor = vec4(col, 1.0); }`,
   })));
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(envScene, 0.02).texture;
 
-  // Rim from the glow behind and to the right of the frame; a dim warm key from
-  // the front left so the face has form; the strokes on the skin do the rest.
-  // Measured against the author's preview: with the rim leading, the skin
-  // read as one red blot; the scales need a near-neutral key to show.
-  // Owner, 29.10.2026: less glossy, less bright, towards realism — a weaker,
-  // more neutral key, a weaker rim, half the environment in the skin.
-  const rim = new THREE.DirectionalLight(0xff4a3a, 2.3);
-  const key = new THREE.DirectionalLight(0xe6dcd6, 1.45);
-  const hemi = new THREE.HemisphereLight(0x4a1a1a, 0x040102, 0.6);
+  const rim = new THREE.DirectionalLight(THEME.rim, 3.2);
+  const key = new THREE.DirectionalLight(THEME.key, 2.0);
+  const hemi = new THREE.HemisphereLight(THEME.hemiSky, THEME.hemiGround, 0.55);
+  const warmFill = new THREE.DirectionalLight(0xff6a2b, 0.35);
+  warmFill.position.set(-2.5, -1.8, 1.5);
+  scene.add(warmFill);
+  const rightRim = new THREE.DirectionalLight(0xb8e2ff, 4.2);
+  rightRim.position.set(3.2, 2.0, -2.8);
+  scene.add(rightRim);
+  const topBackRim = new THREE.DirectionalLight(0xd8ecff, 3.8);
+  topBackRim.position.set(0.0, 3.2, -3.5);
+  scene.add(topBackRim);
+  scene.fog = new THREE.FogExp2(0x0b1220, 0.045);
   scene.add(rim, rim.target, key, key.target, hemi);
 
-  // The backdrop first: the gate (owner, 29.10.2026) shows the ground and the
-  // fog alone while the model loads behind it.
   const backTex = await new THREE.TextureLoader().loadAsync(opts.backdrop);
   backTex.colorSpace = THREE.SRGBColorSpace;
   backTex.generateMipmaps = true;
@@ -419,127 +503,577 @@ export async function mount(root, opts) {
   const back = backdropMesh(backTex);
   scene.add(back);
 
-  // Smoke lit by the glow, not shadow: dark fog on this ground is invisible.
-  // Dusty red-grey, lighter than the skin: in the creature's own red the
-  // front layer vanished into the body (checked by painting it green).
-  // Owner, 29.10.2026: "the fog is hardly seen" — lighter, denser, sharper
-  // billows, and a faster drift so the movement itself reads.
-  // The far layer much the stronger (owner, 29.10.2026): it is what parts
-  // the creature from the ruins.
-  const fogBack = fogLayer({ alpha: 1.0, color: 0x8a3a31, lit: 0xf8927a, seed: 3.1, front: false, drift: 0.075 });
-  // Front: "a little more" (owner, 29.10.2026) — denser, higher up the frame.
-  const fogFront = fogLayer({ alpha: 1.0, color: 0x84463e, lit: 0xe8947c, seed: 7.7, front: true, drift: 0.12 });
-  const fogs = [fogBack, fogFront];
-  scene.add(...fogs);
-  const sparks = embers(light ? 90 : 170);
+  const sparks = embers(light ? 70 : 130);
   scene.add(sparks);
-  const glints = flyers(light ? 5 : 7);
+  const glints = flyers(light ? 4 : 6);
   scene.add(glints);
 
-  // The model hangs from a rig, so the entrance can swing all of it around a
-  // point without touching the pose.
+  // Depth-only occluder plane at the window's bottom ledge (hides lower body cleanly)
+  const occluderMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+  const occluder = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), occluderMat);
+  occluder.renderOrder = -1;
+  scene.add(occluder);
+
   const rig = new THREE.Group();
+  const robotWrap = new THREE.Group();
+  rig.add(robotWrap);
   scene.add(rig);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.55, 0.8);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.13, 0.35, 0.90);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
-  // Switches for checking a symptom on someone else's screen: ?nograin.
   if (new URLSearchParams(location.search).has('nograin')) grade.uniforms.uGrain.value = 0;
 
-  // The veil: the same front fog once more, over the page's text (owner,
-  // 29.10.2026: "let the fog run over the text"). The text is DOM, so the fog
-  // that crosses it has to be a layer above it — its own small transparent
-  // canvas at half resolution, the front shader written premultiplied and
-  // straight to the screen (no tone mapping, colours as given).
-  let veil = null;
-  if (opts.veil) {
-    veil = new THREE.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: true });
-    veil.setPixelRatio(0.5);
-    veil.setClearColor(0x000000, 0);
-    veil.outputColorSpace = THREE.LinearSRGBColorSpace;
-    const raw = (hex) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
-    veil.mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthTest: false,
-      uniforms: {
-        uTime: { value: 0 }, uAlpha: { value: opts.veil.alpha ?? 0.5 }, uSeed: { value: 11.3 },
-        uFront: { value: 1 }, uDrift: { value: 0.1 }, uAspect: { value: 1.73 },
-        uFlow: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
-        uColor: { value: raw(0x7a3e36) }, uLit: { value: raw(0xd8907a) },
-      },
-      vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: FOG_FRAG.replace('gl_FragColor = vec4(col, a);', 'gl_FragColor = vec4(col * a, a);'),
+  // ---- Load robot.glb ----
+  let gltf;
+  try {
+    gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ROBOT_MODEL_PATH, (e) => {
+      if (e.total) opts.onProgress?.(Math.min(0.99, e.loaded / e.total));
     });
-    veil.scene = new THREE.Scene();
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veil.mat);
-    q.frustumCulled = false;
-    veil.scene.add(q);
-    veil.cam = new THREE.Camera();
-    veil.domElement.setAttribute('aria-hidden', 'true');
-    veil.domElement.className = 'veil';
-    opts.veil.parent.appendChild(veil.domElement);
+  } catch (err) {
+    console.warn(`robot: failed to load ${ROBOT_MODEL_PATH} — falling back to page without model.`, err);
+    throw err;
   }
 
-  // Water under the front fog: one flow per canvas (textures do not cross
-  // WebGL contexts), fed the same strokes, so the two stay in step.
-  const flow = new Flow(renderer);
-  if (veil) veil.flow = new Flow(veil);
-  let fx = -1, fy = -1;
-  addEventListener('pointermove', (e) => {
-    // Over the page panel, the menu or the bar the hand is reading, not
-    // stirring: the fog under an open panel stays as it is, so closing the
-    // panel does not uncover a cleared patch running back (owner, 29.10.2026).
-    if (e.target.closest?.('.panel, .menu, .top, .gate, .eq')) { fx = fy = -1; return; }
-    const x = e.clientX / innerWidth, y = 1 - e.clientY / innerHeight;
-    if (fx >= 0) {
-      flow.push(x, y, x - fx, y - fy);
-      veil?.flow.push(x, y, x - fx, y - fy);
-    }
-    fx = x; fy = y;
-  }, { passive: true });
-  addEventListener('pointerleave', () => { fx = fy = -1; });
+  const model = gltf.scene;
+  const rawBones = {};
+  const restQ = {};
+  const emissiveMats = [];
 
-  // ---- state
+  model.traverse((o) => {
+    if (o.isBone) {
+      const clean = stripColons(o.name);
+      rawBones[clean] = o;
+      restQ[clean] = o.quaternion.clone();
+    }
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        m.envMapIntensity = 0.45;
+        if (m.emissiveMap || (m.emissive && (m.emissive.r > 0.02 || m.emissive.g > 0.02 || m.emissive.b > 0.02))) {
+          const base = Math.max(1.2, m.emissiveIntensity || 1.2);
+          m.emissiveIntensity = base;
+          emissiveMats.push({ mat: m, base });
+        }
+      });
+    }
+  });
+
+  // Log every bone name as three.js sees it
+  console.log('robot.glb bones (three.js):', Object.keys(rawBones));
+
+  const getBone = (keyOrName) => {
+    const target = BONES[keyOrName] || keyOrName;
+    return rawBones[stripColons(target)] || null;
+  };
+
+  // Validate required bones
+  const missing = REQUIRED_BONES.filter((k) => !getBone(k));
+  if (missing.length) {
+    console.warn('robot: missing required Mixamo bone(s):', missing.map((k) => BONES[k]));
+    throw new Error(`Missing required bones: ${missing.join(', ')}`);
+  }
+
+  // Optional finger chains
+  const FINGER_NAMES = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+  const fingerChains = { left: [], right: [] };
+  ['Left', 'Right'].forEach((side) => {
+    FINGER_NAMES.forEach((f, fi) => {
+      const chain = [];
+      for (let j = 1; j <= 3; j++) {
+        const b = getBone(`mixamorig${side}Hand${f}${j}`);
+        if (b) chain.push({ bone: b, key: stripColons(b.name), var: 0.85 + ((fi * 37) % 10) * 0.03 });
+      }
+      if (chain.length) fingerChains[side.toLowerCase()].push(chain);
+    });
+  });
+
+  // Auto-fit bounding box
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const normScale = ENTRANCE.modelHeight / Math.max(0.001, size.y);
+  model.scale.setScalar(normScale);
+  model.position.set(
+    -center.x * normScale,
+    -(box.min.y + size.y * 0.78) * normScale,
+    -center.z * normScale,
+  );
+
+  robotWrap.add(model);
+
+  // ---- Detect model facing, left/right world sides, and bind bone lengths ----
+  model.updateWorldMatrix(true, true);
+  const wPos = (b) => b.getWorldPosition(new THREE.Vector3());
+  const bLArm = getBone('leftArm'), bLFore = getBone('leftForeArm'), bLHand = getBone('leftHand');
+  const bRArm = getBone('rightArm'), bRFore = getBone('rightForeArm'), bRHand = getBone('rightHand');
+
+  const pLA = wPos(bLArm), pRA = wPos(bRArm);
+  const pLF = wPos(bLFore), pLH = wPos(bLHand);
+  const pRF = wPos(bRFore), pRH = wPos(bRHand);
+
+  const sideX_L = Math.sign(pLA.x - pRA.x) || 1;
+  const shoulderVec = new THREE.Vector3().subVectors(pLA, pRA).setY(0).normalize();
+  let modelForward = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), shoulderVec).normalize();
+
+  // Verify forward against toes vs heels if present (toes are in front of heels)
+  const bToe = getBone('mixamorigLeftToeBase') || getBone('mixamorigRightToeBase');
+  const bFoot = getBone('mixamorigLeftFoot') || getBone('mixamorigRightFoot');
+  if (bToe && bFoot) {
+    const footToToe = new THREE.Vector3().subVectors(wPos(bToe), wPos(bFoot)).setY(0);
+    if (footToToe.lengthSq() > 1e-6 && footToToe.dot(modelForward) < 0) {
+      modelForward.negate();
+    }
+  }
+
+  const rigMetrics = {
+    sideX_L,
+    leftDirLocal: shoulderVec.clone(), // points from right shoulder -> left shoulder in model bind space
+    forwardLocal: modelForward.clone(),
+    L1_L: pLA.distanceTo(pLF),
+    L2_L: pLF.distanceTo(pLH),
+    L1_R: pRA.distanceTo(pRF),
+    L2_R: pRF.distanceTo(pRH),
+    swapLR: false,
+    flipFwd: false,
+  };
+  console.log('robot rig detection:', {
+    modelFacing: rigMetrics.forwardLocal.toArray().map((n) => +n.toFixed(3)),
+    leftArmSideX: sideX_L > 0 ? '+X' : '-X',
+    leftLengths: [+rigMetrics.L1_L.toFixed(3), +rigMetrics.L2_L.toFixed(3)],
+    rightLengths: [+rigMetrics.L1_R.toFixed(3), +rigMetrics.L2_R.toFixed(3)],
+  });
+
+  // ---- Electric sparks & jagged arcs along the arms ----
+  function createArmSparks() {
+    const group = new THREE.Group();
+    scene.add(group);
+    const arcs = [];
+    const sparkCount = 16;
+    const sparkPos = new Float32Array(sparkCount * 3);
+    const sparkVel = Array.from({ length: sparkCount }, () => new THREE.Vector3());
+    const sparkLife = new Float32Array(sparkCount);
+
+    const pairs = [
+      [bLArm, bLFore], [bLFore, bLHand],
+      [bRArm, bRFore], [bRFore, bRHand],
+    ];
+    pairs.forEach(([a, b], idx) => {
+      const pts = Array.from({ length: 7 }, () => new THREE.Vector3());
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({
+        color: 0xff9a2e, // real fire/welding spark orange-amber
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const line = new THREE.Line(geo, mat);
+      line.frustumCulled = false;
+      group.add(line);
+      arcs.push({ a, b, line, geo, mat, nextAt: 0.4 + idx * 0.55, offAt: 0, reseedAt: 0 });
+    });
+
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0xffd27d, // hot gold-white fire sparks
+      size: 0.017,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const ptsMesh = new THREE.Points(pGeo, pMat);
+    ptsMesh.frustumCulled = false;
+    group.add(ptsMesh);
+
+    const _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _tmp = new THREE.Vector3();
+    let sparkIdx = 0;
+
+    return function updateArmSparks(nowTime, dt, active, boost = 0) {
+      group.visible = active && !reduced;
+      if (!group.visible) return;
+
+      for (const arc of arcs) {
+        if (nowTime >= arc.nextAt) {
+          arc.offAt = nowTime + 0.08 + Math.random() * 0.12;
+          arc.nextAt = arc.offAt + (0.45 + Math.random() * 1.4) / (1 + boost * 1.5);
+          arc.reseedAt = 0;
+        }
+        const isOn = nowTime < arc.offAt;
+        arc.mat.opacity = isOn ? (0.65 + Math.random() * 0.35) : 0;
+        if (isOn && nowTime >= arc.reseedAt) {
+          arc.reseedAt = nowTime + 0.035;
+          arc.a.getWorldPosition(_pA);
+          arc.b.getWorldPosition(_pB);
+          const posAttr = arc.geo.attributes.position;
+          for (let i = 0; i < 7; i++) {
+            const u = i / 6;
+            _tmp.lerpVectors(_pA, _pB, u);
+            if (i > 0 && i < 6) {
+              _tmp.x += (Math.random() - 0.5) * 0.045;
+              _tmp.y += (Math.random() - 0.5) * 0.045;
+              _tmp.z += (Math.random() - 0.5) * 0.045;
+            }
+            posAttr.setXYZ(i, _tmp.x, _tmp.y, _tmp.z);
+          }
+          posAttr.needsUpdate = true;
+
+          // Emit 1-2 tiny popping spark motes from the arc midpoint
+          for (let k = 0; k < 2; k++) {
+            const si = sparkIdx % sparkCount;
+            sparkIdx++;
+            _tmp.lerpVectors(_pA, _pB, 0.3 + Math.random() * 0.5);
+            sparkPos[si * 3] = _tmp.x;
+            sparkPos[si * 3 + 1] = _tmp.y;
+            sparkPos[si * 3 + 2] = _tmp.z;
+            sparkVel[si].set((Math.random() - 0.5) * 0.45, Math.random() * 0.35 - 0.05, (Math.random() - 0.5) * 0.45);
+            sparkLife[si] = 0.22 + Math.random() * 0.18;
+          }
+        }
+      }
+
+      for (let i = 0; i < sparkCount; i++) {
+        if (sparkLife[i] > 0) {
+          sparkLife[i] -= dt;
+          sparkVel[i].y -= 0.9 * dt;
+          sparkPos[i * 3] += sparkVel[i].x * dt;
+          sparkPos[i * 3 + 1] += sparkVel[i].y * dt;
+          sparkPos[i * 3 + 2] += sparkVel[i].z * dt;
+          if (sparkLife[i] <= 0) sparkPos[i * 3 + 1] = -999;
+        } else {
+          sparkPos[i * 3 + 1] = -999;
+        }
+      }
+      pGeo.attributes.position.needsUpdate = true;
+    };
+  }
+  const updateArmSparks = createArmSparks();
+
+  // Optional hand-to-finger basis offset for lookAt wrist orientation
+  const bLMid = getBone('mixamorigLeftHandMiddle1') || getBone('mixamorigLeftHandIndex1');
+  const bRMid = getBone('mixamorigRightHandMiddle1') || getBone('mixamorigRightHandIndex1');
+  const computeHandOffset = (handB, midB) => {
+    if (!handB || !midB) return new THREE.Quaternion();
+    const hp = wPos(handB), mp = wPos(midB);
+    const fwd = mp.sub(hp).normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
+    up.crossVectors(fwd, right).normalize();
+    const m = new THREE.Matrix4().makeBasis(right, up, fwd);
+    const qWorld = new THREE.Quaternion().setFromRotationMatrix(m);
+    const qHand = handB.getWorldQuaternion(new THREE.Quaternion());
+    return qWorld.invert().multiply(qHand);
+  };
+  const handOffsetL = computeHandOffset(bLHand, bLMid);
+  const handOffsetR = computeHandOffset(bRHand, bRMid);
+
+  // Glow parts attached to head & chest bones, sized via headTop
+  const headBone = getBone('head');
+  const headTopBone = getBone('headTop');
+  const chestBone = getBone('chest');
+  const headSpan = headBone && headTopBone
+    ? headBone.getWorldPosition(new THREE.Vector3()).distanceTo(headTopBone.getWorldPosition(new THREE.Vector3())) / normScale
+    : 0.22;
+
+  const invScale = 1 / normScale;
+
+  // ---- Raycast from chestBone forward through CORE.pos to find exact socket hit & UV ----
+  model.updateWorldMatrix(true, true);
+  chestBone.updateWorldMatrix(true, true);
+  const chestWorld = chestBone.getWorldPosition(new THREE.Vector3());
+  const approxSocket = chestBone.localToWorld(
+    new THREE.Vector3(CORE.pos[0] * invScale, CORE.pos[1] * invScale, CORE.pos[2] * invScale),
+  );
+  const rayOrig = approxSocket.clone().add(new THREE.Vector3(0, 0, 0.35));
+  const rayDir = new THREE.Vector3(0, 0, -1);
+  const coreRay = new THREE.Raycaster(rayOrig, rayDir, 0.01, 1.0);
+  const robotMeshes = [];
+  model.traverse((o) => { if (o.isMesh) robotMeshes.push(o); });
+  const coreHits = coreRay.intersectObjects(robotMeshes, false);
+
+  let coreHit = coreHits.length ? coreHits[0] : null;
+  if (!coreHit) {
+    coreRay.set(chestWorld.clone().add(new THREE.Vector3(0, -0.04, 0.35)), rayDir);
+    const retry = coreRay.intersectObjects(robotMeshes, false);
+    if (retry.length) coreHit = retry[0];
+  }
+
+  let hitWorld = coreHit ? coreHit.point.clone() : approxSocket.clone();
+  let hitNormal = new THREE.Vector3(0, 0, 1);
+  if (coreHit && coreHit.face) {
+    hitNormal.copy(coreHit.face.normal).transformDirection(coreHit.object.matrixWorld).normalize();
+  }
+  const hitUV = coreHit && coreHit.uv ? coreHit.uv.clone() : new THREE.Vector2(0.5, 0.5);
+  console.log('[chest core raycast]', {
+    hitPoint: hitWorld.toArray().map((n) => +n.toFixed(4)),
+    uv: [+(hitUV.x.toFixed(4)), +(hitUV.y.toFixed(4))],
+    normal: hitNormal.toArray().map((n) => +n.toFixed(3)),
+  });
+
+  // ---- 1) Paint soft radial glow + faint rim tint directly into emissiveMap ----
+  const paintedMaps = [];
+  function paintEmissiveCanvas(srcTex, uv, radius, aspect) {
+    const img = srcTex?.image;
+    const W = img?.width || 1024, H = img?.height || 1024;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, W, H);
+    if (img) {
+      try { g.drawImage(img, 0, 0, W, H); } catch {}
+    }
+    const flipY = srcTex ? srcTex.flipY : false;
+    const cx = uv.x * W;
+    const cy = (flipY ? 1 - uv.y : uv.y) * H;
+    const rx = Math.max(2, radius * W * aspect);
+    const ry = Math.max(2, radius * H);
+
+    g.save();
+    g.translate(cx, cy);
+    g.scale(rx * 2.2, ry * 2.2);
+    const rimGrad = g.createRadialGradient(0, 0, 0.2, 0, 0, 1.0);
+    rimGrad.addColorStop(0.0, 'rgba(74, 163, 255, 0.14)');
+    rimGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    g.fillStyle = rimGrad;
+    g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    g.save();
+    g.translate(cx, cy);
+    g.scale(rx, ry);
+    const coreGrad = g.createRadialGradient(0, 0, 0.0, 0, 0, 1.0);
+    coreGrad.addColorStop(0.0, 'rgba(235, 248, 255, 1.0)');
+    coreGrad.addColorStop(0.45, 'rgba(74, 163, 255, 0.85)');
+    coreGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    g.fillStyle = coreGrad;
+    g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = flipY;
+    return { cv, g, tex, srcImg: img, flipY, W, H };
+  }
+
+  function repaintAllEmissive() {
+    for (const pm of paintedMaps) {
+      const { g, tex, srcImg, flipY, W, H } = pm;
+      g.fillStyle = '#000000';
+      g.fillRect(0, 0, W, H);
+      if (srcImg) { try { g.drawImage(srcImg, 0, 0, W, H); } catch {} }
+      const cx = hitUV.x * W;
+      const cy = (flipY ? 1 - hitUV.y : hitUV.y) * H;
+      const rx = Math.max(2, CORE.CORE_UV_RADIUS * W * CORE.CORE_UV_ASPECT);
+      const ry = Math.max(2, CORE.CORE_UV_RADIUS * H);
+
+      g.save();
+      g.translate(cx, cy);
+      g.scale(rx * 2.2, ry * 2.2);
+      const rimGrad = g.createRadialGradient(0, 0, 0.2, 0, 0, 1.0);
+      rimGrad.addColorStop(0.0, 'rgba(74, 163, 255, 0.14)');
+      rimGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      g.fillStyle = rimGrad;
+      g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+      g.restore();
+
+      g.save();
+      g.translate(cx, cy);
+      g.scale(rx, ry);
+      const coreGrad = g.createRadialGradient(0, 0, 0.0, 0, 0, 1.0);
+      coreGrad.addColorStop(0.0, 'rgba(235, 248, 255, 1.0)');
+      coreGrad.addColorStop(0.45, 'rgba(74, 163, 255, 0.85)');
+      coreGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      g.fillStyle = coreGrad;
+      g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+      g.restore();
+      tex.needsUpdate = true;
+    }
+  }
+
+  if (coreHit) {
+    for (const entry of emissiveMats) {
+      const m = entry.mat;
+      const pm = paintEmissiveCanvas(m.emissiveMap, hitUV, CORE.CORE_UV_RADIUS, CORE.CORE_UV_ASPECT);
+      m.emissiveMap = pm.tex;
+      m.emissive.setHex(0xffffff);
+      m.needsUpdate = true;
+      paintedMaps.push(pm);
+    }
+  }
+
+  // ---- 2) Recessed inset lens (depthTest: true, depthWrite: true, custom ShaderMaterial) ----
+  const lensMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(CORE.color) },
+      uHot: { value: new THREE.Color(CORE.hotColor) },
+      uIntensity: { value: 0.78 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vView = normalize(-mv.xyz);
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor, uHot;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormal, vView;
+      void main() {
+        vec2 c = vUv * 2.0 - 1.0;
+        float r = length(c);
+        float core = smoothstep(0.95, 0.0, r);
+        vec3 col = mix(uColor * 0.25, uHot, pow(core, 1.6)) * uIntensity;
+        float ndv = max(dot(normalize(vNormal), normalize(vView)), 0.0);
+        col *= mix(0.35, 1.0, pow(ndv, 0.65));
+        float spec = smoothstep(0.32, 0.05, length(c - vec2(-0.35, 0.35))) * 0.28;
+        col += vec3(0.85, 0.94, 1.0) * spec;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    depthTest: true,
+    depthWrite: true,
+  });
+  const lensMesh = new THREE.Mesh(new THREE.CircleGeometry(CORE.lensRadius, 28), lensMat);
+  const lensWorld = hitWorld.clone().addScaledVector(hitNormal, -CORE.lensInset);
+  lensMesh.position.copy(chestBone.worldToLocal(lensWorld.clone()));
+  const qChestInv = chestBone.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const qNorm = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), hitNormal);
+  lensMesh.quaternion.copy(qChestInv).multiply(qNorm);
+  lensMesh.scale.setScalar(invScale);
+  lensMesh.visible = CORE_ENABLED;
+  chestBone.add(lensMesh);
+
+  // ---- 3) Short-range rim PointLight (2-4 cm out, decay=2, distance=0.32m) ----
+  const coreLight = new THREE.PointLight(CORE.color, CORE.lightIntensity * 2.6, CORE.lightDistance * 2.4, 2);
+  const lightWorld = hitWorld.clone().addScaledVector(hitNormal, CORE.lightOffset);
+  coreLight.position.copy(chestBone.worldToLocal(lightWorld));
+  coreLight.visible = CORE_ENABLED;
+  chestBone.add(coreLight);
+
+  const coreBaseCol = new THREE.Color(CORE.color);
+  const coreHotCol = new THREE.Color(CORE.hotColor);
+  const _coreCol = new THREE.Color();
+
+  // Seeded PRNG & flicker state for chest core
+  let fSeed = 7919;
+  const fRand = () => { fSeed = (fSeed * 16807) % 2147483647; return (fSeed - 1) / 2147483646; };
+  const flicker = {
+    nextAt: 2.0,
+    phase: 'idle', // 'idle' | 'dip1' | 'gap' | 'dip2' | 'recover'
+    t0: 0,
+    dur: 0.08,
+    depth: 0.2,
+    double: false,
+  };
+
+  // ---- Pose helpers (deltas applied to bind pose) ----
+  const _eul = new THREE.Euler(0, 0, 0, 'YXZ');
+  const _qTmp = new THREE.Quaternion();
+
+  function resetToBindPose() {
+    for (const k of Object.keys(rawBones)) {
+      rawBones[k].quaternion.copy(restQ[k]);
+    }
+  }
+
+  function applyPoseDelta(boneKey, rx, ry, rz, weight = 1.0) {
+    const b = getBone(boneKey);
+    if (!b) return;
+    const rq = restQ[stripColons(b.name)];
+    if (!rq) return;
+    _eul.set(rx * weight, ry * weight, rz * weight, 'YXZ');
+    _qTmp.setFromEuler(_eul);
+    b.quaternion.copy(rq).multiply(_qTmp);
+  }
+
+  function addPoseDelta(boneKey, rx, ry, rz) {
+    const b = getBone(boneKey);
+    if (!b) return;
+    _eul.set(rx, ry, rz, 'YXZ');
+    _qTmp.setFromEuler(_eul);
+    b.quaternion.multiply(_qTmp);
+  }
+
+  function pose(name, overrides = {}, weight = 1.0) {
+    const base = POSES[name] || {};
+    for (const [k, v] of Object.entries(base)) {
+      applyPoseDelta(k, v[0], v[1], v[2], weight);
+    }
+    for (const [k, v] of Object.entries(overrides)) {
+      applyPoseDelta(k, v[0], v[1], v[2], weight);
+    }
+  }
+
+  function blendPoses(nameA, nameB, alpha) {
+    const a = POSES[nameA] || {}, b = POSES[nameB] || {};
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+      const va = a[k] || [0, 0, 0], vb = b[k] || [0, 0, 0];
+      applyPoseDelta(
+        k,
+        THREE.MathUtils.lerp(va[0], vb[0], alpha),
+        THREE.MathUtils.lerp(va[1], vb[1], alpha),
+        THREE.MathUtils.lerp(va[2], vb[2], alpha),
+        1.0,
+      );
+    }
+  }
+
+  // ---- State & framing ----
   let shot = SHOTS[0];
-  let model = null, mixer = null, actions = null, pose = null;
-  const bones = {};
-  // Where the head stands in this clip before the model has loaded, so the
-  // gate's camera already looks where the creature will be.
   const aim = new THREE.Vector3(-0.5, 1.8, 0.95);
   const yaw = { x: 0, v: 0 }, pitch = { x: 0, v: 0 }, par = { x: 0, v: 0 }, parY = { x: 0, v: 0 };
-  const jaw = { x: 0, v: 0 };
   const pointer = { x: 0.2, y: 0, at: -1e9 };
   const UP = new THREE.Vector3(0, 1, 0);
-  // The entrance (owner, 29.10.2026): the creature stands behind the viewer's
-  // back and the whole model turns round a circle into its place, slowly.
-  // ENTER_FROM is where the arc starts, radians round a vertical axis through
-  // the camera — negative: it turns in from the right, right to left (owner,
-  // 29.10.2026, the first cut came from the left); ENTER_FOR is its length.
-  const ENTER_FROM = -1.35, ENTER_FOR = reduced ? 0.01 : 6.5;
-  // The pages (owner, 29.10.2026): on the first section opened it leaves to
-  // the LEFT round the same circle and is gone; on the third it comes back
-  // from the left, mirrored, its snout now pointing right into the free strip
-  // beside the panel; home brings it back in from the right as at the start.
-  // One arc animation drives all of it: the angle round the camera's vertical
-  // axis (negative = off to the right, positive = off to the left), and a
-  // mirror that only ever flips while the creature is out of the frame.
-  const OFF = 1.35;
-  const arc = { from: ENTER_FROM, to: ENTER_FROM, t0: 0, dur: 1, after: null, ease: 'both' };
-  let angle = ENTER_FROM, mirrored = false, shown = false, entered = false;
-  function swing(to, dur, after = null, ease = 'both') {
-    Object.assign(arc, { from: angle, to, t0: time, dur: reduced ? 0.01 : dur, after, ease });
-  }
-  // Where the head stands on screen: the shot's own shift at home; mirrored,
-  // well to the left, in the strip the panel leaves free.
   const MIRROR_SHIFT = { wide: [-0.33, 0.06], phone: [0, 0.04] };
   const shift = { x: 0, y: 0, ready: false };
-  const pivot = new THREE.Vector3(), tmpV = new THREE.Vector3();
-  const mSwing = new THREE.Matrix4(), mMirror = new THREE.Matrix4(), mTmp = new THREE.Matrix4();
+  const mMirror = new THREE.Matrix4(), mTmp = new THREE.Matrix4();
+  const tmpV = new THREE.Vector3(), _unproj = new THREE.Vector3();
+  const _tL = new THREE.Vector3(), _tR = new THREE.Vector3(), _eL = new THREE.Vector3(), _eR = new THREE.Vector3();
+  const _poleL = new THREE.Vector3(), _poleR = new THREE.Vector3();
+  const _sL = new THREE.Vector3(), _sR = new THREE.Vector3(), _chestPos = new THREE.Vector3();
+  const _worldLeft = new THREE.Vector3(), _worldFwd = new THREE.Vector3(), _camSide = new THREE.Vector3();
+
+  // ?debug=1 target axes helpers (L = cyan, R = amber)
+  const isDebug = new URLSearchParams(location.search).has('debug');
+  const dbg = isDebug ? {
+    handL: new THREE.AxesHelper(0.14),
+    elbowL: new THREE.AxesHelper(0.12),
+    handR: new THREE.AxesHelper(0.14),
+    elbowR: new THREE.AxesHelper(0.12),
+    warnAt: 0,
+  } : null;
+  if (dbg) {
+    dbg.handL.setColors(0x00ffff, 0x00ffff, 0xffffff);
+    dbg.elbowL.setColors(0x00aaff, 0x00aaff, 0xffffff);
+    dbg.handR.setColors(0xff9900, 0xff9900, 0xffffff);
+    dbg.elbowR.setColors(0xff5500, 0xff5500, 0xffffff);
+    scene.add(dbg.handL, dbg.elbowL, dbg.handR, dbg.elbowR);
+  }
+
+  let mode = 'waiting'; // 'waiting' | 'entering' | 'idle' | 'hidden'
+  let mirrored = false;
+  let animT = 0;
+  let animPaused = false;
+  let riseFired = false;
+  let enteredFired = false;
+  let skipFade = 1;
   let w = 0, h = 0;
 
   function resize() {
@@ -557,14 +1091,8 @@ export async function mount(root, opts) {
     glints.material.uniforms.uTan.value = Math.tan((camera.fov * Math.PI) / 360);
     glints.material.uniforms.uAspect.value = camera.aspect;
     bloom.resolution.set(w / 2, h / 2);
-    veil?.setSize(w, h);
-    const db = renderer.getDrawingBufferSize(new THREE.Vector2());
-    for (const f of fogs) { f.material.uniforms.uRes.value.copy(db); f.material.uniforms.uAspect.value = w / h; }
-    if (veil) veil.mat.uniforms.uAspect.value = w / h;
-    if (veil) veil.mat.uniforms.uRes.value.copy(veil.getDrawingBufferSize(new THREE.Vector2()));
   }
 
-  // Pointer: the screen as -1..1. Touch drags count; a still finger lets go.
   const onMove = (e) => {
     pointer.x = (e.clientX / innerWidth) * 2 - 1;
     pointer.y = -((e.clientY / innerHeight) * 2 - 1);
@@ -572,15 +1100,46 @@ export async function mount(root, opts) {
   };
   addEventListener('pointermove', onMove, { passive: true });
   addEventListener('pointerdown', onMove, { passive: true });
-  // Phones without a finger on the glass: the tilt, where it comes without a
-  // permission prompt. iOS asks for one, and a prompt on the first screen is
-  // worse than a head that only follows the finger.
   addEventListener('deviceorientation', (e) => {
     if (e.gamma == null || performance.now() - pointer.at < 2500) return;
     pointer.tx = THREE.MathUtils.clamp(e.gamma / 30, -1, 1);
     pointer.ty = THREE.MathUtils.clamp((45 - e.beta) / 30, -1, 1);
     pointer.tiltAt = performance.now();
   });
+
+  // Skip entrance smoothly on click or keypress
+  const skipEntranceNow = () => {
+    if (mode !== 'entering') return;
+    animT = ENTRANCE.riseEnd;
+    mode = 'idle';
+    if (!riseFired) { riseFired = true; opts.onRiseStart?.(); }
+    if (!enteredFired) { enteredFired = true; opts.onEntered?.(); }
+  };
+  addEventListener('pointerdown', (e) => {
+    if (mode === 'entering' && !e.target.closest?.('#anim-dev')) skipEntranceNow();
+  }, { passive: true });
+  addEventListener('keydown', () => { if (mode === 'entering') skipEntranceNow(); });
+
+  // Compute world-space bottom ledge Y and hand-target Y (HAND_ABOVE_EDGE_PX above bottom edge)
+  function computeLedgeY() {
+    _unproj.copy(aim).project(camera);
+    const ndcZ = _unproj.z;
+    _unproj.set(0, -1, ndcZ).unproject(camera);
+    const bottomY = _unproj.y;
+    const handNdcY = -1 + 2 * (ENTRANCE.HAND_ABOVE_EDGE_PX / Math.max(1, h));
+    _unproj.set(0, handNdcY, ndcZ).unproject(camera);
+    const handY = _unproj.y;
+    return { y: bottomY, handY };
+  }
+
+  function curlFingers(side, amount) {
+    for (const chain of fingerChains[side]) {
+      chain.forEach((f, idx) => {
+        const c = amount * f.var * (0.45 + idx * 0.28);
+        addPoseDelta(f.key, 0, 0, side === 'left' ? -c : c);
+      });
+    }
+  }
 
   function place(time, dt, first) {
     const now = performance.now();
@@ -590,41 +1149,17 @@ export async function mount(root, opts) {
       else { tx = Math.sin(time * 0.12) * 0.6 + 0.15; ty = Math.sin(time * 0.075 + 1.3) * 0.35; }
     }
 
-    if (model) {
-      // The clip, ping-pong over the part we keep: the body at 0.6 of the
-      // author's speed, the arms at 0.3 (owner, 28.10.2026).
-      setClipTimes(actions, time, reduced ? 0.5 : 1);
-      // Snout points left in profile: the cursor left of centre is "ahead",
-      // so the turn towards the viewer gets the longer half of the range.
-      // Mirrored, the pointer is mirrored too, so the head still turns to it.
-      const yawT = THREE.MathUtils.clamp(-0.35 + ((mirrored ? -tx : tx) + 1) * 0.675, -0.35, 1) * LOOK.yaw;
-      const pitchT = -ty * LOOK.pitch;
-      // A heavy head: it takes about a second and a half to settle on the pointer.
-      const om = reduced ? 1.1 : 1.8;
-      spring(yaw, yawT, om, dt);
-      spring(pitch, pitchT, om, dt);
-      // The jaw opens with the roar now sounding: quick to open, slower to close.
-      const roar = Math.min(1, (opts.roarLevel ? opts.roarLevel() : 0) * 3.2);
-      spring(jaw, roar * 0.32, roar * 0.32 > jaw.x ? 14 : 5, dt);
-      pose(mixer, yaw.x, pitch.x, jaw.x);
-      // Aim at the pose in its place, before the entrance swings it: the
-      // camera holds the final shot and the creature turns into it.
-      rig.matrix.identity();
-      rig.updateMatrixWorld(true);
-      const tgt = headTarget(bones, shot, THREE);
-      if (first) aim.copy(tgt);
-      else aim.lerp(tgt, 1 - Math.exp(-dt * 0.9));
-    }
+    // Update camera first so ledgeY is exact
+    spring(par, reduced ? 0 : tx * 0.05, 1.2, dt);
+    spring(parY, reduced ? 0 : ty * 0.025, 1.2, dt);
 
-    spring(par, reduced ? 0 : tx * 0.06, 1.2, dt);
-    spring(parY, reduced ? 0 : ty * 0.03, 1.2, dt);
     camera.position.set(
       aim.x + shot.cam[0] * shot.dist,
       aim.y + shot.cam[1] * shot.dist + parY.x,
       aim.z + shot.cam[2] * shot.dist - par.x,
     );
     camera.lookAt(aim);
-    // The frame eases between the home shift and the mirrored one.
+
     const want = mirrored ? MIRROR_SHIFT[shot.name] : shot.shift;
     if (!shift.ready || first) { shift.x = want[0]; shift.y = want[1]; shift.ready = true; }
     const ks = 1 - Math.exp(-dt * 2.2);
@@ -632,90 +1167,416 @@ export async function mount(root, opts) {
     shift.y += (want[1] - shift.y) * ks;
     camera.setViewOffset(w, h, -shift.x * w, -shift.y * h, w, h);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
 
-    if (model) {
-      // The swing round the camera's vertical axis. Coming in it is a
-      // smootherstep — gathers itself, travels, settles; going out it only
-      // accelerates, it does not slow down to leave.
-      const k = Math.min(1, (time - arc.t0) / arc.dur);
-      const e = arc.ease === 'in' ? k * k * k : k * k * k * (k * (k * 6 - 15) + 10);
-      angle = arc.from + (arc.to - arc.from) * e;
-      if (k >= 1 && arc.after) { const f = arc.after; arc.after = null; f(); }
-      model.visible = shown;
-      pivot.set(camera.position.x, 0, camera.position.z);
-      mSwing.makeTranslation(pivot.x, 0, pivot.z)
-        .multiply(mTmp.makeRotationAxis(UP, angle))
-        .multiply(mTmp.makeTranslation(-pivot.x, 0, -pivot.z));
-      if (mirrored) {
-        // Reflection in the vertical plane through the aim and the lens: on
-        // screen, a left-right flip about the head. three flips the winding
-        // itself when a world matrix has a negative determinant.
-        const n = tmpV.subVectors(camera.position, aim).setY(0).normalize().cross(UP).normalize();
-        mMirror.set(
-          1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, 0,
-          -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, 0,
-          -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, 0,
-          0, 0, 0, 1);
-        mMirror.premultiply(mTmp.makeTranslation(aim.x, aim.y, aim.z)).multiply(mTmp.makeTranslation(-aim.x, -aim.y, -aim.z));
-        mSwing.multiply(mMirror);
+    // Position depth-only ledge occluder just below the window's bottom edge
+    const ledge = computeLedgeY();
+    const viewDir = new THREE.Vector3().subVectors(camera.position, aim).setY(0).normalize();
+    const rightDir = new THREE.Vector3().crossVectors(UP, viewDir).normalize();
+    occluder.position.set(aim.x, ledge.y - 4.0, aim.z).addScaledVector(viewDir, 0.45);
+    occluder.quaternion.copy(camera.quaternion);
+    occluder.visible = mode !== 'hidden';
+
+    // Advance entrance timeline
+    if (mode === 'entering' && !animPaused) {
+      if (reduced) {
+        animT = ENTRANCE.riseEnd;
+        skipFade = Math.min(1, skipFade + dt / 0.4);
+        if (skipFade >= 1) {
+          mode = 'idle';
+          if (!riseFired) { riseFired = true; opts.onRiseStart?.(); }
+          if (!enteredFired) { enteredFired = true; opts.onEntered?.(); }
+        }
+      } else {
+        animT += dt;
+        if (animT >= ENTRANCE.lookEnd && !riseFired) {
+          riseFired = true;
+          opts.onRiseStart?.();
+        }
+        if (animT >= ENTRANCE.riseEnd) {
+          animT = ENTRANCE.riseEnd;
+          mode = 'idle';
+          if (!enteredFired) { enteredFired = true; opts.onEntered?.(); }
+        }
       }
-      rig.matrix.copy(mSwing);
-      rig.updateMatrixWorld(true);
     }
 
-    // Lights and fog ride with the creature, not with the world origin: the
-    // root drifts ±17 cm through the clip.
+    // ---- Evaluate Robot Pose & IK ----
+    resetToBindPose();
+    model.visible = mode !== 'waiting' && mode !== 'hidden';
+
+    let glowPower = 1.0;
+    const roar = Math.min(1, (opts.roarLevel ? opts.roarLevel() : 0) * 3.2);
+
+    if (mode === 'entering' || mode === 'idle') {
+      const t = mode === 'idle' ? ENTRANCE.riseEnd : animT;
+      const e = ENTRANCE;
+
+      // Base world position & camera-facing angle
+      const hiddenY = ledge.y - 0.38;
+      const peekY = ledge.y - 0.06 + e.peekHeight;
+      const finalY = aim.y + e.finalOffsetY;
+      const camYaw = Math.atan2(camera.position.x - aim.x, camera.position.z - aim.z);
+      const fwdAngle = Math.atan2(rigMetrics.forwardLocal.x, rigMetrics.forwardLocal.z);
+      const faceUserRotY = (camYaw - fwdAngle) + e.faceUserOffset;
+
+      let bodyY = hiddenY;
+      let bodyRotY = faceUserRotY;
+      let visorLevel = 0.0;
+      let coreLevel = 0.0;
+      let ikBlendL = 0.0, ikBlendR = 0.0;
+      let handLiftL = 0.0, handLiftR = 0.0;
+      let fingerCurl = 0.0;
+
+      if (t < e.gripEnd) {
+        // 0.0–0.9 s: Grip — fingertips appear, hands slap onto ledge
+        const k = seg(t, 0.0, e.gripEnd);
+        const slap = easeOutBack(seg(t, 0.25, e.gripEnd), 1.4);
+        bodyY = hiddenY;
+        ikBlendL = ikBlendR = 1.0;
+        handLiftL = (1 - slap) * 0.14 - 0.04;
+        handLiftR = (1 - slap) * 0.14 - 0.04;
+        fingerCurl = easeOutCubic(k) * 0.95;
+        visorLevel = 0.0;
+        coreLevel = 0.0;
+      } else if (t < e.peekEnd) {
+        // 0.9–2.2 s: Peek — head rises slowly, visor flickers on
+        const k = easeInOutCubic(seg(t, e.gripEnd, e.peekEnd));
+        bodyY = THREE.MathUtils.lerp(hiddenY, peekY, k);
+        ikBlendL = ikBlendR = 1.0;
+        fingerCurl = 0.95;
+        pose('peek', {}, k);
+        const flick = t < e.gripEnd + 0.55 ? (Math.sin(t * 58) > 0.1 ? 0.65 : 0.08) : 1.0;
+        visorLevel = easeOutCubic(seg(t, e.gripEnd + 0.05, e.peekEnd - 0.1)) * flick;
+        coreLevel = 0.1 * k;
+      } else if (t < e.lookEnd) {
+        // 2.2–4.6 s: Look around — neck leads, head follows ~0.11s later
+        const lk = seg(t, e.peekEnd, e.lookEnd);
+        bodyY = peekY + Math.sin(lk * Math.PI * 2) * 0.012;
+        ikBlendL = ikBlendR = 1.0;
+        fingerCurl = 0.95;
+        pose('peek', {}, 1.0);
+
+        const lookCurve = (u) => {
+          // 0..0.28 left -> 0.28..0.48 hold -> 0.48..0.76 right overshoot -> 0.76..0.88 hold -> 0.88..1.0 quick left check
+          if (u < 0.28) return easeInOutCubic(u / 0.28) * -0.42;
+          if (u < 0.48) return -0.42;
+          if (u < 0.76) return -0.42 + easeOutBack((u - 0.48) / 0.28, 1.3) * 0.86;
+          if (u < 0.88) return 0.44;
+          return 0.44 - easeInOutCubic((u - 0.88) / 0.12) * 0.68;
+        };
+        const neckYaw = lookCurve(lk);
+        const headYaw = lookCurve(clamp01(lk - 0.045)); // ~110ms lag
+        const breath = Math.sin(t * 2.4) * 0.02;
+
+        addPoseDelta('spine1', breath, 0, 0);
+        addPoseDelta('leftShoulder', 0, 0, -breath * 0.8);
+        addPoseDelta('rightShoulder', 0, 0, breath * 0.8);
+        addPoseDelta('neck', 0.04, neckYaw * 0.55, 0);
+        addPoseDelta('head', 0.06, headYaw * 0.65, headYaw * 0.12);
+
+        visorLevel = 1.0 + Math.abs(lookCurve(clamp01(lk + 0.03)) - neckYaw) * 0.6;
+        coreLevel = 0.25 + 0.1 * Math.sin(t * 2.4);
+      } else if (t < e.riseEnd) {
+        // 4.6–7.2 s: Very smooth, weighty rise from peek -> straight user-facing looming pose
+        const rk = seg(t, e.lookEnd, e.riseEnd);
+        const riseEase = smootherstep(rk);
+        bodyY = THREE.MathUtils.lerp(peekY, finalY, riseEase);
+        bodyRotY = faceUserRotY;
+
+        // Smoothly interpolate pose from 'peek' -> 'looming' (no jump at t=4.6s)
+        blendPoses('peek', 'looming', riseEase);
+
+        // Gently finish look-around residual yaw so neck/head settle smoothly to 0
+        const lookFade = 1.0 - smootherstep(seg(rk, 0.0, 0.45));
+        addPoseDelta('neck', 0.04 * lookFade, -0.132 * lookFade, 0);
+        addPoseDelta('head', 0.06 * lookFade, -0.156 * lookFade, -0.029 * lookFade);
+
+        // Right hand releases smoothly first, then left hand
+        ikBlendR = 1.0 - smootherstep(seg(t, e.lookEnd + 0.35, e.lookEnd + 1.75));
+        ikBlendL = 1.0 - smootherstep(seg(t, e.lookEnd + 0.70, e.lookEnd + 2.15));
+        fingerCurl = 0.95 * (1.0 - smootherstep(seg(t, e.lookEnd + 0.35, e.lookEnd + 1.85)));
+        visorLevel = 1.0;
+        coreLevel = THREE.MathUtils.lerp(0.25, 1.0, riseEase);
+      } else {
+        // Idle: straight head & chest facing user, damped pointer-follow + gentle breathing
+        const yawT = THREE.MathUtils.clamp(tx * 0.55, -0.45, 0.45) * LOOK.yaw;
+        const pitchT = -ty * LOOK.pitch * 0.75;
+        const om = reduced ? 1.1 : 1.8;
+        spring(yaw, yawT, om, dt);
+        spring(pitch, pitchT, om, dt);
+
+        bodyY = finalY + (reduced ? 0 : Math.sin(time * 0.95) * 0.010);
+        bodyRotY = faceUserRotY;
+        pose('looming', {}, 1.0);
+
+        const breath = reduced ? 0 : Math.sin(time * 0.85) * 0.018;
+        addPoseDelta('spine1', breath, 0, 0);
+        addPoseDelta('chest', breath * 0.5, yaw.x * 0.16, 0);
+        addPoseDelta('neck', pitch.x * 0.35, yaw.x * 0.35, 0);
+        addPoseDelta('head', pitch.x * 0.55, yaw.x * 0.55, 0);
+        visorLevel = 1.0 + (reduced ? 0 : Math.sin(time * 1.6) * 0.08);
+        coreLevel = 1.0 + (reduced ? 0 : Math.sin(time * 1.6 + 0.6) * 0.10);
+      }
+
+      const bodyX = aim.x + THREE.MathUtils.lerp(0.05, e.finalOffsetX, seg(t, e.lookEnd, e.riseEnd));
+      robotWrap.position.set(bodyX, bodyY, aim.z);
+      robotWrap.rotation.set(0, bodyRotY, 0);
+      robotWrap.updateMatrixWorld(true);
+
+      // Compute current world-space left-side & forward directions from detected rig axes
+      _worldLeft.copy(rigMetrics.leftDirLocal).applyQuaternion(robotWrap.quaternion).setY(0).normalize();
+      if (rigMetrics.swapLR) _worldLeft.negate();
+      _worldFwd.copy(rigMetrics.forwardLocal).applyQuaternion(robotWrap.quaternion).setY(0).normalize();
+      if (rigMetrics.flipFwd) _worldFwd.negate();
+
+      // Update shoulder world positions after spine/torso pose
+      bLArm.updateWorldMatrix(true, false);
+      bRArm.updateWorldMatrix(true, false);
+      chestBone.updateWorldMatrix(true, false);
+      bLArm.getWorldPosition(_sL);
+      bRArm.getWorldPosition(_sR);
+      chestBone.getWorldPosition(_chestPos);
+
+      // World-space arm aiming (replaces all Euler arm poses)
+      const isGripPhase = t < e.riseEnd && (ikBlendL > 0.001 || ikBlendR > 0.001);
+      const idleArmWeight = t >= e.lookEnd ? smootherstep(seg(t, e.lookEnd + 0.35, e.riseEnd)) : 0;
+
+      // Compute resting looming hand targets relative to each shoulder (never crossing midline)
+      const armSway = (!reduced && mode === 'idle') ? Math.sin(time * 0.45) * 0.035 : 0;
+      const fwdArm = mirrored ? -(0.16 + armSway) : (0.16 + armSway);
+      const loomL = new THREE.Vector3().copy(_sL)
+        .addScaledVector(_worldLeft, 0.08)
+        .addScaledVector(_worldFwd, fwdArm)
+        .addScaledVector(UP, -0.44);
+      const loomR = new THREE.Vector3().copy(_sR)
+        .addScaledVector(_worldLeft, -0.08)
+        .addScaledVector(_worldFwd, fwdArm)
+        .addScaledVector(UP, -0.44);
+
+      if (isGripPhase) {
+        // Ledge targets at shoulder width or narrower, sitting HAND_ABOVE_EDGE_PX above bottom edge
+        _camSide.copy(viewDir).normalize();
+        const ledgeFwd = _worldFwd.clone().lerp(_camSide, 0.45).normalize();
+        const halfShoulder = _sL.distanceTo(_sR) * 0.5 * e.handSpreadScale;
+
+        _tL.copy(_chestPos).setY(ledge.handY + handLiftL)
+          .addScaledVector(_worldLeft, halfShoulder)
+          .addScaledVector(ledgeFwd, e.handDepthZ);
+        _tR.copy(_chestPos).setY(ledge.handY + handLiftR)
+          .addScaledVector(_worldLeft, -halfShoulder)
+          .addScaledVector(ledgeFwd, e.handDepthZ);
+
+        // Enforce midline guard: left hand stays on left side (+_worldLeft), right on right (-_worldLeft)
+        const dMidL = tmpV.subVectors(_tL, _chestPos).dot(_worldLeft);
+        if (dMidL < 0.06) _tL.addScaledVector(_worldLeft, 0.06 - dMidL);
+        const dMidR = tmpV.subVectors(_tR, _chestPos).dot(_worldLeft);
+        if (dMidR > -0.06) _tR.addScaledVector(_worldLeft, -0.06 - dMidR);
+
+        // Blend toward resting looming pose as hands release
+        if (idleArmWeight > 0) {
+          _tL.lerp(loomL, 1 - ikBlendL);
+          _tR.lerp(loomR, 1 - ikBlendR);
+        }
+      } else {
+        _tL.copy(loomL);
+        _tR.copy(loomR);
+      }
+
+      // Pole vectors point outward (away from torso) and forward when mirrored
+      const fwdPole = mirrored ? 0.55 : -0.55;
+      _poleL.copy(_worldLeft).multiplyScalar(0.85).addScaledVector(_worldFwd, fwdPole).addScaledVector(UP, -0.25).normalize();
+      _poleR.copy(_worldLeft).multiplyScalar(-0.85).addScaledVector(_worldFwd, fwdPole).addScaledVector(UP, -0.25).normalize();
+
+      computeElbowTarget(_sL, _tL, rigMetrics.L1_L, rigMetrics.L2_L, _poleL, _eL);
+      computeElbowTarget(_sR, _tR, rigMetrics.L1_R, rigMetrics.L2_R, _poleR, _eR);
+
+      // Aim upper arm -> elbow target, forearm -> hand target (from shoulder down)
+      aimBone(bLArm, bLFore, _eL, 1.0);
+      aimBone(bLFore, bLHand, _tL, 1.0);
+      aimBone(bRArm, bRFore, _eR, 1.0);
+      aimBone(bRFore, bRHand, _tR, 1.0);
+
+      // Orient wrists so palms face down onto ledge & fingers point forward
+      if (ikBlendL > 0.001) {
+        orientHandOnLedge(bLHand, bLMid, handOffsetL, _worldFwd, UP, ikBlendL);
+        curlFingers('left', fingerCurl * ikBlendL);
+      }
+      if (ikBlendR > 0.001) {
+        orientHandOnLedge(bRHand, bRMid, handOffsetR, _worldFwd, UP, ikBlendR);
+        curlFingers('right', fingerCurl * ikBlendR);
+      }
+
+      // ?debug=1 helpers & per-frame sanity checks
+      if (dbg) {
+        dbg.handL.position.copy(_tL);
+        dbg.elbowL.position.copy(_eL);
+        dbg.handR.position.copy(_tR);
+        dbg.elbowR.position.copy(_eR);
+
+        const nowMs = performance.now();
+        if (nowMs - dbg.warnAt > 500) {
+          const pHL = bLHand.getWorldPosition(_ik.pA);
+          const pHR = bRHand.getWorldPosition(_ik.pB);
+          const pEL = bLFore.getWorldPosition(_ik.pC);
+          const pER = bRFore.getWorldPosition(tmpV);
+          const errs = [];
+          if (pHL.clone().sub(_chestPos).dot(_worldLeft) < 0) errs.push('Left hand crossed midline');
+          if (pHR.clone().sub(_chestPos).dot(_worldLeft) > 0) errs.push('Right hand crossed midline');
+          const curL1L = _sL.distanceTo(pEL), curL2L = pEL.distanceTo(pHL);
+          const curL1R = _sR.distanceTo(pER), curL2R = pER.distanceTo(pHR);
+          if (Math.abs(curL1L - rigMetrics.L1_L) / rigMetrics.L1_L > 0.01 || Math.abs(curL2L - rigMetrics.L2_L) / rigMetrics.L2_L > 0.01) {
+            errs.push('Left arm segment stretched >1%');
+          }
+          if (Math.abs(curL1R - rigMetrics.L1_R) / rigMetrics.L1_R > 0.01 || Math.abs(curL2R - rigMetrics.L2_R) / rigMetrics.L2_R > 0.01) {
+            errs.push('Right arm segment stretched >1%');
+          }
+          if (t < e.lookEnd && (pHL.distanceTo(_tL) > 0.01 || pHR.distanceTo(_tR) > 0.01)) {
+            errs.push(`Hand >1cm from ledge target (L:${(pHL.distanceTo(_tL)*100).toFixed(1)}cm R:${(pHR.distanceTo(_tR)*100).toFixed(1)}cm)`);
+          }
+          if (errs.length) {
+            dbg.warnAt = nowMs;
+            console.warn('[robot debug]', errs.join(' | '));
+          }
+        }
+      }
+
+      // Drive painted emissiveMap + recessed shader lens + short-range rim light
+      let coreIntensity = 0.0;
+      let surgeMix = 0.0;
+      if (!CORE_ENABLED) {
+        lensMesh.visible = false;
+        coreLight.visible = false;
+      } else {
+        lensMesh.visible = model.visible;
+        coreLight.visible = model.visible;
+        if (reduced) {
+          coreIntensity = mode === 'idle' ? 0.70 : 0.0;
+        } else if (mode === 'entering' && t < e.lookEnd) {
+          // Off during grip & peek
+          coreIntensity = 0.0;
+        } else if (mode === 'entering' && t < e.lookEnd + 0.85) {
+          // Stuttering ignition on push-up: off -> flash -> off -> flash -> steady
+          const ig = t - e.lookEnd;
+          if (ig < 0.14) coreIntensity = 0.0;
+          else if (ig < 0.24) { coreIntensity = 0.85; surgeMix = 0.4; }
+          else if (ig < 0.36) coreIntensity = 0.06;
+          else if (ig < 0.48) { coreIntensity = 1.10; surgeMix = 0.7; }
+          else coreIntensity = THREE.MathUtils.lerp(0.2, CORE.baseBrightness, easeOutCubic((ig - 0.48) / 0.37));
+        } else {
+          // Base heartbeat/breathing pulse (0.55..0.85 around baseBrightness)
+          const pulseWave = 0.5 + 0.5 * Math.sin(time * CORE.pulseHz * Math.PI * 2);
+          const base = (0.55 + pulseWave * 0.30) * (CORE.baseBrightness / 0.72);
+          const noise = (Math.sin(time * 53.0) * Math.cos(time * 29.0) + Math.sin(time * 19.0) * 0.5) * 0.09;
+
+          // Seeded random dropouts (with frequent double-stutter) & recovery surge
+          const rateMult = 1.0 + roar * 2.4;
+          if (flicker.phase === 'idle' && time >= flicker.nextAt) {
+            flicker.phase = 'dip1';
+            flicker.t0 = time;
+            flicker.dur = 0.07 + fRand() * 0.11;
+            flicker.depth = CORE.flickerDepth[0] + fRand() * (CORE.flickerDepth[1] - CORE.flickerDepth[0]);
+            flicker.double = fRand() < 0.58;
+          }
+          let flickMult = 1.0;
+          const fel = time - flicker.t0;
+          if (flicker.phase === 'dip1') {
+            flickMult = flicker.depth;
+            if (fel >= flicker.dur) {
+              flicker.t0 = time;
+              flicker.phase = flicker.double ? 'gap' : 'recover';
+              flicker.dur = flicker.double ? (0.05 + fRand() * 0.06) : 0.18;
+            }
+          } else if (flicker.phase === 'gap') {
+            flickMult = 0.88;
+            if (fel >= flicker.dur) {
+              flicker.t0 = time;
+              flicker.phase = 'dip2';
+              flicker.dur = 0.06 + fRand() * 0.10;
+            }
+          } else if (flicker.phase === 'dip2') {
+            flickMult = flicker.depth * 0.8;
+            if (fel >= flicker.dur) {
+              flicker.t0 = time;
+              flicker.phase = 'recover';
+              flicker.dur = 0.20;
+            }
+          } else if (flicker.phase === 'recover') {
+            const rk = clamp01(fel / flicker.dur);
+            const surge = Math.sin(rk * Math.PI) * 0.35; // 1.35x recovery surge
+            flickMult = THREE.MathUtils.lerp(flicker.depth, 1.0, easeOutCubic(rk)) + surge;
+            surgeMix = Math.max(0, Math.sin(rk * Math.PI));
+            if (rk >= 1) {
+              flicker.phase = 'idle';
+              const iv = CORE.flickerInterval;
+              flicker.nextAt = time + (iv[0] + fRand() * (iv[1] - iv[0])) / rateMult;
+            }
+          }
+
+          const ptrProximity = CORE.pointerBoost && pointer.x > 0.05 ? Math.min(0.14, pointer.x * 0.14) : 0.0;
+          coreIntensity = Math.max(0, (base + noise + ptrProximity) * flickMult * (1.0 + roar * 1.6));
+        }
+
+        coreIntensity *= skipFade;
+        _coreCol.copy(coreBaseCol).lerp(coreHotCol, surgeMix * 0.65);
+        lensMat.uniforms.uColor.value.copy(_coreCol);
+        lensMat.uniforms.uIntensity.value = coreIntensity;
+        coreLight.color.copy(_coreCol);
+        coreLight.intensity = CORE.lightIntensity * coreIntensity;
+      }
+
+      for (const entry of emissiveMats) {
+        entry.mat.emissiveIntensity = entry.base * CORE.emissiveStrength * coreIntensity * visorLevel;
+      }
+    }
+
+    // Apply mirror matrix when nav.js mirrors the scene
+    rig.matrix.identity();
+    if (mirrored) {
+      const n = tmpV.subVectors(camera.position, aim).setY(0).normalize().cross(UP).normalize();
+      mMirror.set(
+        1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, 0,
+        -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, 0,
+        -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, 0,
+        0, 0, 0, 1);
+      mMirror.premultiply(mTmp.makeTranslation(aim.x, aim.y, aim.z)).multiply(mTmp.makeTranslation(-aim.x, -aim.y, -aim.z));
+      rig.matrix.copy(mMirror);
+    }
+    rig.updateMatrixWorld(true);
+    updateArmSparks(time, dt, model.visible && (mode === 'idle' || (mode === 'entering' && animT > ENTRANCE.gripEnd)), roar);
+
     const view = new THREE.Vector3().subVectors(camera.position, aim).setY(0).normalize();
     const right = new THREE.Vector3().crossVectors(view, UP).normalize();
     rim.position.copy(aim).addScaledVector(view, -2.4).addScaledVector(right, -1.6).add(new THREE.Vector3(0, 1.8, 0));
     rim.target.position.copy(aim);
     key.position.copy(aim).addScaledVector(view, 2).addScaledVector(right, 1.4).add(new THREE.Vector3(0, 1.4, 0));
     key.target.position.copy(aim);
-    camera.updateMatrixWorld();
-    const reach = camera.position.distanceTo(aim);
-    hang(fogBack, camera, reach + 0.9, shift.x, shift.y);
-    // A third of the way: the shoulder and arm come closer to the lens than
-    // half the distance to the head and hid a layer hung there.
-    hang(fogFront, camera, reach * 0.32, shift.x, shift.y);
     sparks.material.uniforms.uCenter.value.copy(aim).add(new THREE.Vector3(0, -1.4, 0)).addScaledVector(view, -0.4);
 
     back.material.uniforms.uShift.value.set(-par.x * 0.5, -parY.x * 0.6);
-    const t = reduced ? 0 : time;
-    back.material.uniforms.uTime.value = t;
-    for (const f of fogs) f.material.uniforms.uTime.value = t;
-    if (veil) veil.mat.uniforms.uTime.value = t;
-    sparks.material.uniforms.uTime.value = t;
+    const ut = reduced ? 0 : time;
+    back.material.uniforms.uTime.value = ut;
+    sparks.material.uniforms.uTime.value = ut;
     glints.position.copy(camera.position);
     glints.quaternion.copy(camera.quaternion);
     glints.material.uniforms.uTime.value = time;
-    grade.uniforms.uTime.value = t;
+    grade.uniforms.uTime.value = ut;
   }
 
   resize();
-  // A window resize clears the canvases: redraw at once, in the same task.
-  addEventListener('resize', () => { resize(); place(time, 0, false); draw(0); });
+  addEventListener('resize', () => { resize(); place(time, 0, false); draw(); });
   const clock = new THREE.Clock();
-  let time = 0, running = true;
+  let time = 0, running = true, paused = false;
 
-  // First frame is drawn before the canvas joins the page, so the page's own
-  // fade (it watches #root for a canvas) brings in a finished picture.
   place(0, 1 / 60, true);
   composer.render();
   renderer.domElement.setAttribute('aria-hidden', 'true');
   root.appendChild(renderer.domElement);
 
-  // Off screen or in a hidden tab: no frames. The works below the fold do not
-  // pay for a creature nobody is looking at.
   const io = new IntersectionObserver(([e]) => { running = e.isIntersecting; if (running) clock.getDelta(); }, { threshold: 0 });
   io.observe(opts.watch || root);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) clock.getDelta(); });
 
-  // Adaptive resolution, one way only. Each change reallocates the drawing
-  // buffer, which flashes the frame; the first version also stepped back up,
-  // and on a machine hovering near the threshold it flipped every few seconds
-  // — the whole frame shook like a strobe (owner, 29.10.2026). Now: nothing
-  // during the first six seconds (shaders compiling, model uploading), then a
-  // step down only after three slow seconds in a row, never back up.
   let ema = 1 / 60, judged = 0, slow = 0;
   const born = performance.now();
   function adapt(rawDt, now) {
@@ -732,94 +1593,63 @@ export async function mount(root, opts) {
     }
   }
 
-  // Draw both canvases. Called by the frame loop, and right after any resize:
-  // resizing a canvas clears it, and a cleared canvas left to the compositor
-  // is a black frame — the whole screen flashed (owner, 29.10.2026, "strobe").
-  function draw(dt) {
-    const aspect = w / Math.max(1, h);
-    flow.step(dt, aspect);
-    for (const f of fogs) f.material.uniforms.uFlow.value = flow.texture;
-    composer.render();
-    if (veil) {
-      veil.flow.step(dt, aspect);
-      veil.mat.uniforms.uFlow.value = veil.flow.texture;
-      veil.render(veil.scene, veil.cam);
-    }
-  }
+  function draw() { composer.render(); }
 
+  let devScrub = null;
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!running || document.hidden) return;
+    if (paused || !running || document.hidden) return;
     const raw = clock.getDelta();
     const dt = Math.min(raw, 0.05);
     time += dt;
-    // Before drawing, never after: a density change resizes the canvases.
     if (raw < 0.25) adapt(raw, now);
     place(time, dt, false);
-    draw(dt);
+    draw();
   }
   requestAnimationFrame(frame);
 
-  // The model, in the background; the gate shows its progress.
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl, (e) => {
-    if (e.total) opts.onProgress?.(Math.min(0.99, e.loaded / e.total));
-  });
-  model = gltf.scene;
-  model.traverse((o) => {
-    if (o.isBone) bones[o.name] = o;
-    if (o.isMesh) {
-      o.frustumCulled = false; // skinned bounds lag the pose; the shot is fixed anyway
-      const m = o.material;
-      m.envMapIntensity = 0.45;
-      // Rougher, less metal: the wet sheen read as plastic.
-      m.roughness = Math.min(1, (m.roughness ?? 1) * 1.35);
-      m.metalness = (m.metalness ?? 0) * 0.5;
-      // The file asks for 8.9; that burns the strokes into white blots.
-      if (m.emissiveIntensity > 1) m.emissiveIntensity = 1.7;
-      m.emissive?.multiply(new THREE.Color(1, 0.38, 0.32));
+  function startEntrance() {
+    mode = 'entering';
+    animT = reduced ? ENTRANCE.riseEnd : 0;
+    skipFade = reduced ? 0 : 1;
+    riseFired = false;
+    if (reduced) {
+      opts.onRiseStart?.();
+      riseFired = true;
     }
-  });
+  }
+
   rig.matrixAutoUpdate = false;
-  rig.add(model);
-  mixer = new THREE.AnimationMixer(model);
-  actions = splitClip(gltf.animations[0]).map((c) => mixer.clipAction(c));
-  for (const a of actions) a.play();
-  pose = headTurner(bones, THREE);
-  // Compile the creature's shaders now, while it is still hidden, so the first
-  // frame of the entrance does not stall on them.
   renderer.compile(scene, camera);
   model.visible = false;
   place(time, 1 / 60, true);
   opts.onProgress?.(1);
 
   return {
-    // Start the entrance (the gate's buttons call this).
     enter() {
-      if (shown) return;
-      shown = true; angle = ENTER_FROM;
-      swing(0, ENTER_FOR, () => { if (!entered) { entered = true; opts.onEntered?.(); } });
+      if (mode !== 'waiting' && mode !== 'hidden') return;
+      startEntrance();
     },
-    // Straight into a page (a deep link): no entrance, the creature is out.
-    skipEntrance() { shown = false; angle = OFF; entered = true; opts.onEntered?.(); },
-    // First section opened: off to the left, gone — slowly, a smooth arc
-    // (owner, 29.10.2026: "much slower, both ways").
-    leave() {
-      mirrored = true;
-      shown = true;
-      swing(0, 4);
+    skipEntrance() {
+      mode = 'hidden';
+      enteredFired = true;
+      opts.onEntered?.();
     },
-    // The third: back from the left, mirrored, snout to the right.
-    returnMirrored() {
-      const come = () => { mirrored = true; shown = true; angle = OFF; swing(0, 9); };
-      if (shown && !mirrored) swing(OFF, 6, come); else if (!shown) come();
+    leave() { mirrored = true; mode = 'idle'; },
+    returnMirrored() { mirrored = true; mode = 'idle'; },
+    home() { mirrored = false; mode = 'idle'; },
+    scene, camera, renderer, bones: rawBones, BONES, POSES, ENTRANCE, GLOW_PARTS, CORE, CORE_ENABLED,
+    model, rim, key, hemi, bloom, grade, back, sparks, composer, resize, pose,
+    replay: startEntrance,
+    pause() { paused = true; },
+    renderNow() { composer.render(); },
+    resume() {
+      paused = false;
+      renderer.setPixelRatio(dprCap * dprScale);
+      resize();
+      clock.getDelta();
     },
-    // Home: back in from the right as at the start, whatever it was doing.
-    home() {
-      const come = () => { mirrored = false; shown = true; angle = ENTER_FROM; swing(0, 8); };
-      if (shown && (mirrored || angle !== 0)) swing(OFF, 6, come); else if (!shown) come();
-    },
-    // Handles for tuning from the console (window.__creature on the page).
-    scene, camera, renderer, bones, model, rim, key, hemi, bloom, grade, back, fog: fogs, sparks, composer,
-    setTime: (t) => (time = t), density: () => dprCap * dprScale,
+    setTime: (t) => (time = t),
+    density: () => dprCap * dprScale,
   };
 }

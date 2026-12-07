@@ -155,7 +155,7 @@ aside.drawer.on{transform:translateX(0)}
   .list-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px}
   .card{width:100%}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+}
 #eq{position:fixed!important;right:clamp(24px,5vw,64px)!important;bottom:clamp(24px,4vh,40px)!important;left:auto!important;top:auto!important;z-index:30!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:99px!important;padding:6px 14px!important;background:rgba(10,10,11,.65)!important;backdrop-filter:blur(6px);display:inline-flex!important;align-items:center;gap:8px;width:auto!important;height:34px!important}#eq::after{content:"SOUND";font-family:Montserrat,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;color:#fff}#eq[aria-pressed="true"]::after{content:"MUTED";opacity:.6}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -269,7 +269,7 @@ function applyDomCrop(el, i){
 }
 
 const smallQuery = matchMedia('(max-width:819px),(orientation:portrait) and (max-width:1100px),(orientation:landscape) and (max-height:500px)');
-const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const reduced = false;
 const D_BASE = 0.14, STEP = Math.PI*2/36;
 const getD = () => smallQuery.matches ? D_BASE + 0.9*STEP : D_BASE;
 

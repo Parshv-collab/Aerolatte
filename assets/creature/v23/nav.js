@@ -28,11 +28,16 @@ export function pages(opts) {
   const ogTitle = document.querySelector('meta[property="og:title"]');
   const ogDesc = document.querySelector('meta[property="og:description"]');
   const ogLoc = document.querySelector('meta[property="og:locale"]');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = false;
   const data = {};
   let opens = 0, busy = Promise.resolve(), lenis = null;
 
-  const norm = (p) => (p.endsWith('/') ? p : p + '/').replace(/\/+/g, '/');
+  const BASE = (location.pathname === '/Aerolatte' || location.pathname.startsWith('/Aerolatte/')) ? '/Aerolatte' : '';
+  const norm = (p) => {
+    p = (p.endsWith('/') ? p : p + '/').replace(/\/+/g, '/');
+    if (BASE && p.startsWith(BASE + '/')) p = p.slice(BASE.length);
+    return p || '/';
+  };
   const langOf = (p) => (p === '/en/' || p.startsWith('/en/') ? 'en' : 'uk');
   const prefix = (lg) => (lg === 'en' ? '/en' : '');
   const bare = (p) => (langOf(p) === 'en' ? p.slice(3) : p);
@@ -90,7 +95,7 @@ export function pages(opts) {
       const t = ui[el.dataset.ta];
       if (t != null) el.setAttribute('aria-label', t);
     }
-    for (const el of document.querySelectorAll('a[data-p]')) el.setAttribute('href', prefix(lg) + el.dataset.p);
+    for (const el of document.querySelectorAll('a[data-p]')) el.setAttribute('href', BASE + prefix(lg) + el.dataset.p);
     for (const el of document.querySelectorAll('a[data-h]')) el.setAttribute('href', ui[el.dataset.h]);
     const eq = document.getElementById('eq');
     if (eq) eq.setAttribute('aria-label', eq.getAttribute('aria-pressed') === 'true' ? ui.unmute : ui.mute);
@@ -146,7 +151,7 @@ export function pages(opts) {
       }
       setHead(p, path);
       mark(path);
-      if (push && location.pathname !== path) history.pushState({ path }, '', path);
+      if (push && location.pathname !== BASE + path) history.pushState({ path }, '', BASE + path);
       return;
     }
     const wasOpen = html.classList.contains('panel-open');
@@ -158,7 +163,7 @@ export function pages(opts) {
     if (!switching) counted();
     setHead(p, path);
     mark(path);
-    if (push && location.pathname !== path) history.pushState({ path }, '', path);
+    if (push && location.pathname !== BASE + path) history.pushState({ path }, '', BASE + path);
     inner.querySelector('.pg-h1')?.focus({ preventScroll: true });
   }
 
