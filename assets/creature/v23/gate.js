@@ -254,6 +254,7 @@ export function boot(opts) {
     backdrop: opts.backdrop,
     watch: document.querySelector('.first'),
     veil: null,
+    sound: () => snd,
     roarLevel: () => (snd ? snd.roarLevel() : 0),
     onRiseStart() { snd?.startRoars(); },
     onProgress(p) { loaded = p; },

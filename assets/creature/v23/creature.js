@@ -107,19 +107,32 @@ const CORE = {
   pointerBoost: true,
 };
 
+// ---- Idle motions scheduler & timings ----
+const MOTIONS = {
+  startDelay: 4.0,           // seconds after onEntered before first motion
+  gap: [6.0, 14.0],          // calm gap (seconds, seeded random)
+  blendIn: 0.5,              // weight 0 -> 1 fade-in
+  blendOut: 0.6,             // weight 1 -> 0 fade-out
+  pointerPause: 3.0,         // pause scheduler for 3s when pointer moves over robot
+  driftWarnDeg: 0.5,         // log warning if end-of-motion bone drift exceeds 0.5 deg
+  B: { enabled: true, duration: 8.0, tapStandOff: 0.01 },
+  C: { enabled: true, duration: 14.0, cooldown: 90.0, shutdownDur: 3.6, emptyDur: 2.5, rebootSpeed: 1.2 },
+  D: { enabled: true, duration: 4.0, maxHeadDeg: 55, curiousTiltDeg: 8, visorBoost: 0.26 },
+};
+
 const THEME = {
-  ink: 0x050a14,
-  envBottom: 0x050608,
-  envTop: 0x16181d,
-  envGlow: 0x262a33,
-  rim: 0xd8e2ef,
+  ink: 0x070a08,
+  envBottom: 0x070908,
+  envTop: 0x1a201b,
+  envGlow: 0x2a332b,
+  rim: 0xd8e0d8,
   key: 0xfff8ee,
-  hemiSky: 0x2c3038,
-  hemiGround: 0x08090c,
-  emberA: 0x2f7bff,
-  emberB: 0x5cc8ff,
-  glintA: 0x3a9cff,
-  glintB: 0x80e0ff,
+  hemiSky: 0x343c35,
+  hemiGround: 0x0a0d0a,
+  emberA: 0xaee644,
+  emberB: 0xffe478,
+  glintA: 0x9ed842,
+  glintB: 0xfff096,
 };
 
 const INK = new THREE.Color(THEME.ink);
@@ -152,7 +165,7 @@ function spring(state, target, omega, dt) {
 
 const stripColons = (s) => String(s || '').replace(/:/g, '');
 
-// ---- Backdrop shader (blue theme, no fog) ----
+// ---- Backdrop shader (natural backgroundphoto with depth-of-field blur & vignette) ----
 function backdropMesh(tex) {
   const mat = new THREE.ShaderMaterial({
     depthTest: false,
@@ -161,9 +174,9 @@ function backdropMesh(tex) {
       map: { value: tex },
       uView: { value: new THREE.Vector2(1, 1) },
       uImg: { value: new THREE.Vector2(tex.image.width, tex.image.height) },
-      uFocus: { value: new THREE.Vector2(0.66, 0.36) },
+      uFocus: { value: new THREE.Vector2(0.55, 0.45) },
       uShift: { value: new THREE.Vector2() },
-      uZoom: { value: 1.08 },
+      uZoom: { value: 1.06 },
       uTime: { value: 0 },
       uInk: { value: INK },
     },
@@ -184,17 +197,21 @@ function backdropMesh(tex) {
         vec2 c = clamp(uFocus, lo, hi) + uShift * (hi - lo);
         vec2 uv = c + (vUv - 0.5) * s;
         vec2 px = 1.0 / uImg;
-        vec3 raw = vec3(0.0);
-        for (int i = 0; i < 6; i++) {
+
+        // Smooth 12-tap bokeh blur so the ruins sit softly behind the robot & text
+        float blurR = mix(4.2, 7.5, smoothstep(0.25, 0.95, distance(vUv, vec2(0.62, 0.45))));
+        vec3 col = vec3(0.0);
+        for (int i = 0; i < 12; i++) {
           float a = float(i) * 2.39996;
-          raw += textureLod(map, uv + vec2(cos(a), sin(a)) * px * 3.0, 1.6).rgb;
+          float rad = sqrt((float(i) + 0.5) / 12.0) * blurR;
+          col += textureLod(map, uv + vec2(cos(a), sin(a)) * px * rad, 1.6).rgb;
         }
-        raw /= 6.0;
-        float lum = dot(raw, vec3(0.299, 0.587, 0.114));
-        vec3 col = mix(vec3(0.015, 0.032, 0.075), vec3(0.11, 0.36, 0.85), smoothstep(0.03, 0.68, lum));
-        float glow = smoothstep(0.55, 0.0, distance(uv, uFocus));
-        col *= 1.0 + glow * 0.12 * sin(uTime * 0.35);
-        col = mix(col, uInk, smoothstep(0.45, 0.0, vUv.y) * 0.94);
+        col /= 12.0;
+
+        // Sync atmosphere: subtle contrast & darkening for foreground readability
+        col *= 0.64;
+        col = mix(col, uInk, smoothstep(0.42, 0.0, vUv.y) * 0.88);
+        col = mix(col, uInk, smoothstep(0.55, 0.0, vUv.x) * 0.42);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -205,14 +222,14 @@ function backdropMesh(tex) {
   return m;
 }
 
-// ---- Ambient sparks & flyers ----
+// ---- Realistic wandering fireflies (mid/background + close bokeh) ----
 function embers(count) {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
     const r = Math.random();
-    const calibre = r < 0.08 ? 2 : r < 0.45 ? 1 : 0;
-    pos.set([(Math.random() - 0.5) * 6, Math.random() * 3.2, (Math.random() - 0.5) * 6], i * 3);
+    const calibre = r < 0.14 ? 2 : r < 0.55 ? 1 : 0;
+    pos.set([(Math.random() - 0.5) * 5.6, (Math.random() - 0.15) * 2.8, (Math.random() - 0.5) * 4.5], i * 3);
     seed.set([Math.random(), Math.random(), Math.random(), calibre], i * 4);
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -235,28 +252,36 @@ function embers(count) {
       varying float vA; varying float vSoft; varying vec3 vCol;
       void main() {
         vec3 p = position;
-        float life = fract(seed.x + uTime * (0.025 + seed.y * 0.03));
-        p.y = mod(p.y + uTime * (0.05 + seed.y * 0.09), 3.2) - 0.4;
-        p.x += sin(uTime * 0.4 + seed.z * 6.28) * 0.25 + sin(p.y * 2.1 + seed.x * 9.0) * 0.12;
-        p.z += cos(uTime * 0.33 + seed.x * 6.28) * 0.2;
+        // Organic wandering flight (meandering figure-8 / curved hover, not rising sparks)
+        float sp = 0.22 + seed.y * 0.28;
+        p.x += sin(uTime * sp + seed.x * 6.283) * 0.42 + cos(uTime * sp * 0.63 + seed.z * 11.0) * 0.22;
+        p.y += sin(uTime * (sp * 0.85) + seed.z * 6.283) * 0.28 + cos(uTime * 0.19 + seed.x * 9.0) * 0.14;
+        p.z += cos(uTime * (sp * 0.72) + seed.x * 8.0) * 0.35;
         p += uCenter;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float big = step(1.5, seed.w), mid = step(0.5, seed.w) - big;
-        float size = mix(1.4, 3.2, mid) + big * 20.0;
+        float size = mix(2.4, 4.6, mid) + big * 18.0;
         gl_PointSize = size * uPx * (2.2 / -mv.z);
         vSoft = big;
-        float flick = mix(1.0, 0.55 + 0.45 * sin(uTime * (3.0 + seed.z * 5.0) + seed.x * 20.0), mid);
-        vA = sin(life * 3.14159) * flick * mix(0.55, 0.9, mid) * mix(1.0, 0.07, big);
-        vCol = mix(uColA, uColB, seed.z);
+        // Bioluminescent flash-pulse cycle: dark resting period, then warm glow pulse
+        float period = 3.2 + seed.y * 4.2;
+        float ph = fract(uTime / period + seed.x);
+        float pulse = pow(max(0.0, sin(smoothstep(0.15, 0.75, ph) * 3.14159)), 2.4);
+        float shimmer = 0.82 + 0.18 * sin(uTime * 11.0 + seed.z * 25.0);
+        vA = (0.06 + 0.94 * pulse) * shimmer * mix(0.65, 0.95, mid) * mix(1.0, 0.22, big);
+        vCol = mix(uColA, uColB, seed.z * 0.65 + pulse * 0.35);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       varying float vA; varying float vSoft; varying vec3 vCol;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float core = mix(smoothstep(1.0, 0.0, d) * smoothstep(1.0, 0.2, d),
-                         smoothstep(1.0, 0.82, d), vSoft);
-        gl_FragColor = vec4(vCol * 2.2, core * vA);
+        float halo = smoothstep(1.0, 0.0, d);
+        float core = smoothstep(0.42, 0.0, d);
+        float bokeh = smoothstep(1.0, 0.55, d) * 0.65 + smoothstep(0.6, 0.0, d) * 0.35;
+        float shape = mix(halo * halo * 0.65 + core * 0.9, bokeh, vSoft);
+        vec3 col = mix(vCol, vec3(1.0, 0.98, 0.82), core * (1.0 - vSoft) * 0.55);
+        gl_FragColor = vec4(col * 1.9, shape * vA);
       }`,
   });
   const pts = new THREE.Points(geo, mat);
@@ -268,8 +293,8 @@ function flyers(count) {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
-    pos.set([Math.random() * 2 - 1, 0, -(0.45 + Math.random() * 1.1)], i * 3);
-    seed.set([Math.random(), 2.5 + Math.random() * 3.5, Math.random(), Math.random()], i * 4);
+    pos.set([(Math.random() - 0.5) * 1.7, (Math.random() - 0.4) * 1.1, -(0.55 + Math.random() * 1.1)], i * 3);
+    seed.set([Math.random(), 4.0 + Math.random() * 4.5, Math.random(), Math.random()], i * 4);
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
@@ -290,37 +315,32 @@ function flyers(count) {
       attribute vec4 seed;
       uniform float uTime, uPx, uTan, uAspect;
       uniform vec3 uColA, uColB;
-      varying float vA; varying float vAng; varying vec3 vCol;
+      varying float vA; varying vec3 vCol;
       void main() {
-        float ph = fract(uTime / seed.y + seed.x);
-        float u = ph / 0.22;
-        float on = step(u, 1.0);
-        u = min(u, 1.0);
         float d = -position.z;
         float hy = uTan * d, hx = hy * uAspect;
-        float lap = floor(uTime / seed.y + seed.x);
-        float x0 = fract(sin((lap + seed.z * 13.0) * 78.233) * 43758.5) * 2.0 - 1.0;
-        float dx = (seed.z - 0.5) * 1.1;
-        vec3 p = vec3((x0 + dx * u + sin(u * 6.0 + seed.x * 9.0) * 0.06) * hx,
-                      (-1.15 + 2.4 * u) * hy, position.z);
+        float sp = 0.25 + seed.z * 0.25;
+        vec3 p = vec3(
+          (position.x + sin(uTime * sp + seed.x * 6.28) * 0.32) * hx,
+          (position.y + cos(uTime * sp * 0.8 + seed.w * 6.28) * 0.24) * hy,
+          position.z
+        );
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = (14.0 + seed.w * 26.0) * uPx * (0.9 / d);
-        vAng = atan(2.4 * hy, dx * hx);
-        vA = on * pow(sin(u * 3.14159), 1.5) * mix(0.18, 0.34, seed.w);
-        vCol = mix(uColA, uColB, seed.z);
+        gl_PointSize = (18.0 + seed.w * 22.0) * uPx * (0.9 / d);
+        float ph = fract(uTime / seed.y + seed.x);
+        float pulse = pow(max(0.0, sin(smoothstep(0.1, 0.85, ph) * 3.14159)), 2.2);
+        vA = pulse * mix(0.28, 0.52, seed.w);
+        vCol = mix(uColA, uColB, pulse * 0.6 + seed.z * 0.4);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      varying float vA; varying float vAng; varying vec3 vCol;
+      varying float vA; varying vec3 vCol;
       void main() {
-        vec2 q = gl_PointCoord - 0.5;
-        q.y = -q.y;
-        float c = cos(vAng), s = sin(vAng);
-        q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
-        float d = length(vec2(q.x, q.y * 3.6)) * 2.0;
-        float glow = pow(smoothstep(1.0, 0.0, d), 1.6);
-        float core = smoothstep(0.35, 0.0, d) * 0.6;
-        gl_FragColor = vec4(vCol * 1.6, (glow + core) * vA);
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float glow = pow(smoothstep(1.0, 0.0, d), 2.0);
+        float core = smoothstep(0.32, 0.0, d) * 0.75;
+        vec3 col = mix(vCol, vec3(1.0, 0.97, 0.80), core * 0.6);
+        gl_FragColor = vec4(col * 1.5, (glow * 0.7 + core) * vA);
       }`,
   });
   const pts = new THREE.Points(geo, mat);
@@ -951,8 +971,10 @@ export async function mount(root, opts) {
   });
   const lensMesh = new THREE.Mesh(new THREE.CircleGeometry(CORE.lensRadius, 28), lensMat);
   const lensWorld = hitWorld.clone().addScaledVector(hitNormal, -CORE.lensInset);
+  const coreSocketLocal = chestBone.worldToLocal(hitWorld.clone());
   lensMesh.position.copy(chestBone.worldToLocal(lensWorld.clone()));
   const qChestInv = chestBone.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const coreNormalLocal = hitNormal.clone().applyQuaternion(qChestInv).normalize();
   const qNorm = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), hitNormal);
   lensMesh.quaternion.copy(qChestInv).multiply(qNorm);
   lensMesh.scale.setScalar(invScale);
@@ -1097,6 +1119,10 @@ export async function mount(root, opts) {
     pointer.x = (e.clientX / innerWidth) * 2 - 1;
     pointer.y = -((e.clientY / innerHeight) * 2 - 1);
     pointer.at = performance.now();
+    // Detect pointer moving over robot's side of the viewport (outside text column & dev panel)
+    if (!e.target.closest?.('.first main') && !e.target.closest?.('#anim-dev') && pointer.x > -0.15) {
+      pointerOverRobotAt = pointer.at;
+    }
   };
   addEventListener('pointermove', onMove, { passive: true });
   addEventListener('pointerdown', onMove, { passive: true });
@@ -1108,6 +1134,7 @@ export async function mount(root, opts) {
   });
 
   // Skip entrance smoothly on click or keypress
+  let entranceWasSkipped = false;
   const skipEntranceNow = () => {
     if (mode !== 'entering') return;
     animT = ENTRANCE.riseEnd;
@@ -1116,9 +1143,15 @@ export async function mount(root, opts) {
     if (!enteredFired) { enteredFired = true; opts.onEntered?.(); }
   };
   addEventListener('pointerdown', (e) => {
-    if (mode === 'entering' && !e.target.closest?.('#anim-dev')) skipEntranceNow();
+    if (e.target.closest?.('#anim-dev')) return;
+    if (mode === 'entering') skipEntranceNow();
+    else if (motionState.active) abortMotion();
   }, { passive: true });
-  addEventListener('keydown', () => { if (mode === 'entering') skipEntranceNow(); });
+  addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || ['Alt', 'Control', 'Shift', 'Meta', 'Tab', 'CapsLock'].includes(e.key)) return;
+    if (mode === 'entering') skipEntranceNow();
+  });
+  addEventListener('scroll', () => { if (motionState.active && scrollY > 40) abortMotion(); }, { passive: true });
 
   // Compute world-space bottom ledge Y and hand-target Y (HAND_ABOVE_EDGE_PX above bottom edge)
   function computeLedgeY() {
@@ -1139,6 +1172,191 @@ export async function mount(root, opts) {
         addPoseDelta(f.key, 0, 0, side === 'left' ? -c : c);
       });
     }
+  }
+
+  function curlFingersPerChain(side, amounts) {
+    fingerChains[side].forEach((chain, ci) => {
+      const amt = amounts[ci] ?? 0;
+      if (amt <= 0.001) return;
+      chain.forEach((f, idx) => {
+        const c = amt * f.var * (0.45 + idx * 0.28);
+        addPoseDelta(f.key, 0, 0, side === 'left' ? -c : c);
+      });
+    });
+  }
+
+  function orientPalmUp(handB, midB, offsetQ, fwdWorld, blend) {
+    if (!handB || !midB || blend <= 0.001) return;
+    const _m = _ik.m || (_ik.m = new THREE.Matrix4());
+    const _qW = _ik.qA;
+    const _qP = _ik.qB;
+    // Invert up-axis relative to orientHandOnLedge so palm faces UP instead of down onto ledge
+    const _down = _ik.pC.set(0, -1, 0);
+    const _right = _ik.pA.crossVectors(_down, fwdWorld).normalize();
+    const _up = _ik.pB.crossVectors(fwdWorld, _right).normalize();
+    _m.makeBasis(_right, _up, fwdWorld);
+    _qW.setFromRotationMatrix(_m).multiply(offsetQ);
+    if (handB.parent) {
+      handB.parent.updateWorldMatrix(true, false);
+      handB.parent.getWorldQuaternion(_qP).invert();
+      _qW.premultiply(_qP);
+    }
+    handB.quaternion.slerp(_qW, clamp01(blend));
+  }
+
+  function clampTargetToSafeRegion(worldPt, ledgeY) {
+    // Keep hand above bottom ledge and clear of .first main text column
+    if (worldPt.y < ledgeY + 0.10) worldPt.y = ledgeY + 0.10;
+    const textEl = document.querySelector('.first main');
+    if (!textEl || !w || !h) return worldPt;
+    const r = textEl.getBoundingClientRect();
+    _unproj.copy(worldPt).project(camera);
+    const ndcZ = _unproj.z;
+    if (r.right < w * 0.68) {
+      // Desktop side-by-side: keep on robot's right half of frame
+      const minNdcX = (r.right / w) * 2 - 1 + 0.06;
+      if (_unproj.x < minNdcX) _unproj.x = minNdcX;
+      if (_unproj.x > 0.90) _unproj.x = 0.90;
+    } else if (r.top > h * 0.35) {
+      // Mobile stacked: keep above text block
+      const minNdcY = (1 - r.top / h) * 2 - 1 + 0.06;
+      if (_unproj.y < minNdcY) _unproj.y = minNdcY;
+    }
+    _unproj.set(_unproj.x, THREE.MathUtils.clamp(_unproj.y, -0.82, 0.85), ndcZ).unproject(camera);
+    worldPt.copy(_unproj);
+    return worldPt;
+  }
+
+  function playMotionSound(kind) {
+    const s = opts.sound?.();
+    if (!s || s.muted || !s.ctx || s.ctx.state !== 'running') return;
+    try {
+      const now = s.ctx.currentTime;
+      const osc = s.ctx.createOscillator();
+      const gain = s.ctx.createGain();
+      if (kind === 'tick') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.055);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.065);
+        osc.connect(gain).connect(s.roarBus);
+        osc.start(now); osc.stop(now + 0.07);
+      } else if (kind === 'powerup') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(55, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.45);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.50);
+        osc.connect(gain).connect(s.roarBus);
+        osc.start(now); osc.stop(now + 0.52);
+      } else if (kind === 'powerdown') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 1.4);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.45);
+        osc.connect(gain).connect(s.roarBus);
+        osc.start(now); osc.stop(now + 1.48);
+      }
+    } catch {}
+  }
+
+  // ---- Idle Motion Scheduler State ----
+  let mSeed = 4241;
+  const mRand = () => { mSeed = (mSeed * 16807) % 2147483647; return (mSeed - 1) / 2147483646; };
+  let schedulerEnabled = true;
+  let pointerOverRobotAt = -1e9;
+  const motionState = {
+    active: null,   // 'A' | 'B' | 'C' | 'D' | null
+    t: 0,
+    dur: 0,
+    weight: 0,
+    prevWeight: 0,
+    aborting: false,
+    armed: false,
+    nextAt: 0,
+    last: null,
+    firstMotion: true,
+    lastCAt: -1e9,
+    soundMask: 0,
+    flickerMask: 0,
+    nudgeX: 0,
+    nudgeY: 0,
+  };
+  let idleRefQ = null; // stored pure-idle quaternions for drift check
+  let entranceSpeed = 1.0;
+  let entranceAllowCallbacks = true;
+  let checkDriftOnIdle = false;
+
+  function pickNextMotion(curTime) {
+    const cAllowed = MOTIONS.C.enabled && !motionState.firstMotion && (curTime - motionState.lastCAt) >= MOTIONS.C.cooldown;
+    const pool = ['B', 'C', 'D'].filter((k) => {
+      if (!MOTIONS[k].enabled) return false;
+      if (k === 'C' && !cAllowed) return false;
+      return k !== motionState.last;
+    });
+    const list = pool.length ? pool : ['B', 'D'].filter((k) => MOTIONS[k].enabled);
+    if (!list.length) return;
+    const id = list[Math.floor(mRand() * list.length)];
+    triggerMotion(id, curTime);
+  }
+
+  function triggerMotion(id, curTime = 0) {
+    if (!MOTIONS[id] || !MOTIONS[id].enabled) return;
+    motionState.active = id;
+    motionState.t = 0;
+    motionState.dur = MOTIONS[id].duration;
+    motionState.weight = 0;
+    motionState.aborting = false;
+    motionState.last = id;
+    motionState.firstMotion = false;
+    if (id === 'C') motionState.lastCAt = curTime;
+    motionState.soundMask = 0;
+    motionState.flickerMask = 0;
+    motionState.nudgeX = 0;
+    motionState.nudgeY = 0;
+  }
+
+  function abortMotion() {
+    if (motionState.active) motionState.aborting = true;
+  }
+
+  // Optional ?anim=1 dev panel for triggering motions & toggling scheduler
+  const isAnimDev = new URLSearchParams(location.search).get('anim') === '1';
+  let animStatusEl = null;
+  if (isAnimDev) {
+    const box = document.createElement('div');
+    box.id = 'anim-dev';
+    box.style.cssText = 'position:fixed;top:14px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:6px;padding:10px;background:rgba(5,10,20,0.86);border:1px solid rgba(92,200,255,0.45);border-radius:8px;font:12px/1.2 monospace;color:#dff4ff;backdrop-filter:blur(6px)';
+    const mkBtn = (label, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'padding:5px 9px;background:rgba(47,123,255,0.22);color:#dff4ff;border:1px solid rgba(92,200,255,0.5);border-radius:4px;cursor:pointer;text-align:left;font:inherit';
+      b.onclick = onClick;
+      return b;
+    };
+    const runDevMotion = (id) => {
+      if (mode === 'entering') skipEntranceNow();
+      if (mode === 'idle') triggerMotion(id, time);
+    };
+    box.append(
+      mkBtn('B: Power Loss', () => runDevMotion('B')),
+      mkBtn('C: Shutdown', () => runDevMotion('C')),
+      mkBtn('D: Notice', () => runDevMotion('D')),
+    );
+    const schedBtn = mkBtn('Scheduler: ON', () => {
+      schedulerEnabled = !schedulerEnabled;
+      schedBtn.textContent = `Scheduler: ${schedulerEnabled ? 'ON' : 'OFF'}`;
+      if (!schedulerEnabled && motionState.active) abortMotion();
+    });
+    animStatusEl = document.createElement('div');
+    animStatusEl.style.cssText = 'font-size:11px;color:#80e0ff;margin-top:2px';
+    animStatusEl.textContent = 'state: waiting';
+    box.append(schedBtn, animStatusEl);
+    document.body.appendChild(box);
   }
 
   function place(time, dt, first) {
@@ -1165,7 +1383,7 @@ export async function mount(root, opts) {
     const ks = 1 - Math.exp(-dt * 2.2);
     shift.x += (want[0] - shift.x) * ks;
     shift.y += (want[1] - shift.y) * ks;
-    camera.setViewOffset(w, h, -shift.x * w, -shift.y * h, w, h);
+    camera.setViewOffset(w, h, -shift.x * w + motionState.nudgeX, -shift.y * h + motionState.nudgeY, w, h);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -1184,19 +1402,24 @@ export async function mount(root, opts) {
         skipFade = Math.min(1, skipFade + dt / 0.4);
         if (skipFade >= 1) {
           mode = 'idle';
-          if (!riseFired) { riseFired = true; opts.onRiseStart?.(); }
-          if (!enteredFired) { enteredFired = true; opts.onEntered?.(); }
+          if (entranceAllowCallbacks && !riseFired) { riseFired = true; opts.onRiseStart?.(); }
+          if (entranceAllowCallbacks && !enteredFired) { enteredFired = true; opts.onEntered?.(); }
         }
       } else {
-        animT += dt;
-        if (animT >= ENTRANCE.lookEnd && !riseFired) {
+        animT += dt * entranceSpeed;
+        if (animT >= ENTRANCE.lookEnd && entranceAllowCallbacks && !riseFired) {
           riseFired = true;
           opts.onRiseStart?.();
         }
         if (animT >= ENTRANCE.riseEnd) {
           animT = ENTRANCE.riseEnd;
           mode = 'idle';
-          if (!enteredFired) { enteredFired = true; opts.onEntered?.(); }
+          if (entranceAllowCallbacks && !enteredFired) { enteredFired = true; opts.onEntered?.(); }
+          if (!entranceAllowCallbacks) {
+            checkDriftOnIdle = true;
+            const [gMin, gMax] = MOTIONS.gap;
+            motionState.nextAt = time + gMin + mRand() * (gMax - gMin);
+          }
         }
       }
     }
@@ -1319,6 +1542,156 @@ export async function mount(root, opts) {
         coreLevel = 1.0 + (reduced ? 0 : Math.sin(time * 1.6 + 0.6) * 0.10);
       }
 
+      // ---- Advance Idle Motion Scheduler ----
+      const panelOpen = document.documentElement.classList.contains('panel-open');
+      const canRunScheduler = mode === 'idle' && !entranceWasSkipped && !reduced && !document.hidden && !mirrored && !panelOpen;
+      if (mode === 'idle' && enteredFired && !motionState.armed && !entranceWasSkipped) {
+        motionState.armed = true;
+        motionState.nextAt = time + MOTIONS.startDelay;
+      }
+      if (motionState.active && (!canRunScheduler && (reduced || mirrored || panelOpen || document.hidden || mode !== 'idle'))) {
+        motionState.aborting = true;
+      }
+      if (schedulerEnabled && canRunScheduler && !motionState.active && motionState.armed) {
+        const ptrBlocking = (now - pointerOverRobotAt) < MOTIONS.pointerPause * 1000;
+        if (!ptrBlocking && time >= motionState.nextAt) {
+          pickNextMotion(time);
+        }
+      }
+      if (animStatusEl) {
+        if (motionState.active) {
+          animStatusEl.textContent = `play ${motionState.active} ${motionState.t.toFixed(1)}/${motionState.dur.toFixed(1)}s`;
+        } else if (mode !== 'idle') {
+          animStatusEl.textContent = `mode: ${mode}`;
+        } else if (!schedulerEnabled) {
+          animStatusEl.textContent = 'idle (sched off)';
+        } else if (motionState.armed) {
+          const rem = Math.max(0, motionState.nextAt - time);
+          animStatusEl.textContent = `idle | next ${rem.toFixed(1)}s`;
+        }
+      }
+
+      motionState.prevWeight = motionState.weight;
+      motionState.nudgeX *= Math.exp(-dt * 18);
+      motionState.nudgeY *= Math.exp(-dt * 18);
+
+      let activeMotion = null;
+      let mW = 0, mT = 0, mDur = 1;
+      if (motionState.active && mode === 'idle') {
+        motionState.t += dt;
+        mT = motionState.t;
+        mDur = motionState.dur;
+        if (motionState.aborting || mT >= mDur - MOTIONS.blendOut) {
+          motionState.weight = Math.max(0, motionState.weight - dt / MOTIONS.blendOut);
+        } else {
+          motionState.weight = Math.min(1, motionState.weight + dt / MOTIONS.blendIn);
+        }
+        mW = smootherstep(motionState.weight);
+        if (mW > 0.001) {
+          activeMotion = motionState.active;
+        } else if (motionState.aborting || mT >= mDur) {
+          motionState.active = null;
+          motionState.aborting = false;
+          motionState.weight = 0;
+          const [gMin, gMax] = MOTIONS.gap;
+          motionState.nextAt = time + gMin + mRand() * (gMax - gMin);
+        }
+      }
+
+      // Pre-IK spine / shoulder / neck / head / core / visor layers for active motion
+      let mVisorMult = 1.0;
+      let mVisorBoost = 0.0;
+      let mCoreMult = 1.0;
+      let mBodyHide = false;
+      if (activeMotion === 'B') {
+        // Chest power loss & tap: stutter -> core off (visor 30%) -> confused look -> 2 chest taps -> stuttering ignition (1.2x overshoot) -> relieved drop
+        if (mT < 0.55) {
+          const s = seg(mT, 0.0, 0.55);
+          mCoreMult = (s < 0.22 || (s > 0.36 && s < 0.56)) ? 0.15 : 0.85;
+        } else if (mT < 0.95) {
+          mCoreMult = 1.0 - easeOutCubic(seg(mT, 0.55, 0.95));
+        } else if (mT < 4.25) {
+          mCoreMult = 0.0;
+        } else if (mT < 5.45) {
+          const ig = mT - 4.25;
+          if (ig < 0.14) mCoreMult = 0.75;
+          else if (ig < 0.26) mCoreMult = 0.05;
+          else if (ig < 0.42) mCoreMult = 0.95;
+          else if (ig < 0.56) mCoreMult = 0.10;
+          else if (ig < 0.85) mCoreMult = THREE.MathUtils.lerp(0.25, 1.22, easeOutCubic((ig - 0.56) / 0.29));
+          else mCoreMult = THREE.MathUtils.lerp(1.22, 1.0, smootherstep((ig - 0.85) / 0.35));
+          if (!(motionState.soundMask & 1)) { motionState.soundMask |= 1; playMotionSound('powerup'); }
+        }
+        const visorDim = smootherstep(seg(mT, 0.4, 0.9)) * (1 - smootherstep(seg(mT, 4.5, 5.4)));
+        mVisorMult = THREE.MathUtils.lerp(1.0, 0.30, visorDim * mW);
+
+        const lookChest = smootherstep(seg(mT, 0.85, 1.45)) * (1 - smootherstep(seg(mT, 5.8, 6.8)));
+        const confused = smootherstep(seg(mT, 1.15, 1.65)) * (1 - smootherstep(seg(mT, 2.25, 2.75)));
+        const tapRecoil1 = Math.sin(seg(mT, 2.75, 3.05) * Math.PI) * 0.045;
+        const tapRecoil2 = Math.sin(seg(mT, 3.35, 3.65) * Math.PI) * 0.045;
+        const relief = Math.sin(seg(mT, 6.2, 7.6) * Math.PI) * 0.05;
+        addPoseDelta('chest', (0.04 * lookChest + tapRecoil1 + tapRecoil2 + relief * 0.5) * mW, 0, 0);
+        addPoseDelta('neck', 0.20 * lookChest * mW, 0, 0.08 * confused * mW);
+        addPoseDelta('head', 0.28 * lookChest * mW, 0, 0.14 * confused * mW);
+        addPoseDelta('leftShoulder', 0, 0, -relief * mW);
+        addPoseDelta('rightShoulder', 0, 0, relief * mW);
+      } else if (activeMotion === 'C') {
+        // Shutdown & reboot: sputter -> core dies -> visor dies -> droop/slump -> sink with ledge grip -> 2.5s empty -> reboot
+        const sd = MOTIONS.C.shutdownDur;
+        const em = MOTIONS.C.emptyDur;
+        if (mT < 1.2) {
+          mCoreMult = Math.sin(mT * 38) > 0.15 ? 0.8 : 0.1;
+          mVisorMult = Math.sin(mT * 31) > 0.0 ? 0.85 : 0.25;
+        } else if (mT < 1.7) {
+          mCoreMult = 1.0 - easeOutCubic(seg(mT, 1.2, 1.7));
+          mVisorMult = 0.75;
+        } else if (mT < 2.2) {
+          mCoreMult = 0.0;
+          mVisorMult = 1.0 - easeOutCubic(seg(mT, 1.7, 2.2));
+        } else {
+          mCoreMult = 0.0;
+          mVisorMult = 0.0;
+        }
+        if (mT >= 0.1 && !(motionState.soundMask & 1)) { motionState.soundMask |= 1; playMotionSound('powerdown'); }
+
+        const slump = smootherstep(seg(mT, 0.5, 1.5));
+        const fallBack = seg(mT, 1.35, sd);
+        const fallAccel = fallBack * fallBack; // gravity-like acceleration falling backwards
+        bodyY = THREE.MathUtils.lerp(finalY, hiddenY - 0.18, fallAccel);
+        addPoseDelta('spine1', (0.08 * slump - 0.42 * fallAccel), 0, 0);
+        addPoseDelta('chest', (0.10 * slump - 0.30 * fallAccel), 0, 0);
+        addPoseDelta('leftShoulder', -0.08 * fallAccel, 0, -0.14 * slump);
+        addPoseDelta('rightShoulder', -0.08 * fallAccel, 0, 0.14 * slump);
+        addPoseDelta('neck', (0.22 * slump - 0.24 * fallAccel), 0, 0);
+        addPoseDelta('head', (0.28 * slump - 0.20 * fallAccel), 0, 0);
+        if (mT >= sd && mT < sd + em) {
+          mBodyHide = true;
+        }
+        if (mT >= sd + em) {
+          // Trigger replay entrance (no one-time callbacks)
+          motionState.active = null;
+          motionState.weight = 0;
+          motionState.aborting = false;
+          playEntrance({ skipIntro: false, speed: MOTIONS.C.rebootSpeed, allowCallbacks: false });
+        }
+      } else if (activeMotion === 'D') {
+        // Notices the visitor: neck turns toward camera first, head 0.1s later (clamped +/-55 deg), visor brightens, hold 1s, 8 deg tilt + nod
+        const maxRad = THREE.MathUtils.degToRad(MOTIONS.D.maxHeadDeg);
+        const turnIn = smootherstep(seg(mT, 0.0, 0.95));
+        const turnOut = smootherstep(seg(mT, 3.05, 3.95));
+        const neckTurn = turnIn * (1 - turnOut);
+        const headTurn = smootherstep(seg(mT, 0.10, 1.05)) * (1 - smootherstep(seg(mT, 3.15, 4.0)));
+        const targetYaw = THREE.MathUtils.clamp(0.18, -maxRad, maxRad);
+        const curious = smootherstep(seg(mT, 2.05, 2.45)) * (1 - smootherstep(seg(mT, 2.85, 3.35)));
+        const tiltRad = THREE.MathUtils.degToRad(MOTIONS.D.curiousTiltDeg) * curious;
+        const nod = Math.sin(seg(mT, 2.45, 2.95) * Math.PI) * 0.09;
+        addPoseDelta('neck', (0.04 * neckTurn) * mW, (targetYaw * 0.42 * neckTurn) * mW, 0);
+        addPoseDelta('head', (0.04 * headTurn + nod) * mW, (targetYaw * 0.58 * headTurn) * mW, tiltRad * mW);
+        mVisorBoost = MOTIONS.D.visorBoost * headTurn * mW;
+      }
+      visorLevel = visorLevel * mVisorMult + mVisorBoost;
+      if (mBodyHide) model.visible = false;
+
       const bodyX = aim.x + THREE.MathUtils.lerp(0.05, e.finalOffsetX, seg(t, e.lookEnd, e.riseEnd));
       robotWrap.position.set(bodyX, bodyY, aim.z);
       robotWrap.rotation.set(0, bodyRotY, 0);
@@ -1381,6 +1754,32 @@ export async function mount(root, opts) {
       } else {
         _tL.copy(loomL);
         _tR.copy(loomR);
+
+        // Capture pure-idle bone reference when no motion is active (for drift verification)
+        if (!activeMotion && mode === 'idle' && !idleRefQ) {
+          idleRefQ = {};
+          for (const k of Object.keys(rawBones)) idleRefQ[k] = rawBones[k].quaternion.clone();
+        }
+      }
+
+      // ---- World-space Arm Targets for Idle Motions ----
+      let motionCurlL = null, motionCurlR = null;
+
+      if (activeMotion === 'B') {
+        // Right hand lifts to chest core socket and taps twice, stopping 1 cm before armour surface
+        const lift = smootherstep(seg(mT, 1.85, 2.55)) * (1 - smootherstep(seg(mT, 3.85, 4.95)));
+        if (lift > 0.001) {
+          chestBone.updateWorldMatrix(true, false);
+          const socketW = chestBone.localToWorld(coreSocketLocal.clone());
+          const normW = coreNormalLocal.clone().applyQuaternion(chestBone.getWorldQuaternion(new THREE.Quaternion())).normalize();
+          const tap1 = Math.sin(seg(mT, 2.65, 2.98) * Math.PI);
+          const tap2 = Math.sin(seg(mT, 3.25, 3.58) * Math.PI);
+          const standOff = THREE.MathUtils.lerp(0.09, MOTIONS.B.tapStandOff, Math.max(tap1, tap2));
+          const tapTargetR = socketW.addScaledVector(normW, standOff);
+          clampTargetToSafeRegion(tapTargetR, ledge.y);
+          _tR.lerp(tapTargetR, lift * mW);
+          motionCurlR = [0.65 * lift * mW, 0.12 * lift * mW, 0.78 * lift * mW, 0.85 * lift * mW, 0.85 * lift * mW];
+        }
       }
 
       // Pole vectors point outward (away from torso) and forward when mirrored
@@ -1397,7 +1796,7 @@ export async function mount(root, opts) {
       aimBone(bRArm, bRFore, _eR, 1.0);
       aimBone(bRFore, bRHand, _tR, 1.0);
 
-      // Orient wrists so palms face down onto ledge & fingers point forward
+      // Orient wrists so palms face down onto ledge (entrance)
       if (ikBlendL > 0.001) {
         orientHandOnLedge(bLHand, bLMid, handOffsetL, _worldFwd, UP, ikBlendL);
         curlFingers('left', fingerCurl * ikBlendL);
@@ -1405,6 +1804,27 @@ export async function mount(root, opts) {
       if (ikBlendR > 0.001) {
         orientHandOnLedge(bRHand, bRMid, handOffsetR, _worldFwd, UP, ikBlendR);
         curlFingers('right', fingerCurl * ikBlendR);
+      }
+      if (motionCurlL) curlFingersPerChain('left', motionCurlL);
+      if (motionCurlR) curlFingersPerChain('right', motionCurlR);
+      if (motionCurlL) curlFingersPerChain('left', motionCurlL);
+      if (motionCurlR) curlFingersPerChain('right', motionCurlR);
+
+      // End-of-motion (or post-reboot) bone drift check (< 0.5 deg)
+      if (((motionState.prevWeight > 0 && motionState.weight === 0) || checkDriftOnIdle) && idleRefQ) {
+        checkDriftOnIdle = false;
+        let maxDeg = 0, maxName = '';
+        for (const k of Object.keys(BONES)) {
+          const b = getBone(k);
+          const rk = b && idleRefQ[stripColons(b.name)];
+          if (b && rk) {
+            const ang = THREE.MathUtils.radToDeg(b.quaternion.angleTo(rk));
+            if (ang > maxDeg) { maxDeg = ang; maxName = k; }
+          }
+        }
+        if (maxDeg > MOTIONS.driftWarnDeg) {
+          console.warn(`[idle motion] bone drift ${maxDeg.toFixed(2)}° on ${maxName}`);
+        }
       }
 
       // ?debug=1 helpers & per-frame sanity checks
@@ -1517,7 +1937,7 @@ export async function mount(root, opts) {
           coreIntensity = Math.max(0, (base + noise + ptrProximity) * flickMult * (1.0 + roar * 1.6));
         }
 
-        coreIntensity *= skipFade;
+        coreIntensity *= skipFade * mCoreMult;
         _coreCol.copy(coreBaseCol).lerp(coreHotCol, surgeMix * 0.65);
         lensMat.uniforms.uColor.value.copy(_coreCol);
         lensMat.uniforms.uIntensity.value = coreIntensity;
@@ -1608,16 +2028,19 @@ export async function mount(root, opts) {
   }
   requestAnimationFrame(frame);
 
-  function startEntrance() {
+  function playEntrance({ skipIntro = false, speed = 1.0, allowCallbacks = true } = {}) {
     mode = 'entering';
-    animT = reduced ? ENTRANCE.riseEnd : 0;
+    entranceSpeed = speed;
+    entranceAllowCallbacks = allowCallbacks;
+    animT = (reduced || skipIntro) ? ENTRANCE.riseEnd : 0;
     skipFade = reduced ? 0 : 1;
-    riseFired = false;
-    if (reduced) {
+    riseFired = !allowCallbacks;
+    if (reduced && allowCallbacks) {
       opts.onRiseStart?.();
       riseFired = true;
     }
   }
+  const startEntrance = () => playEntrance({ skipIntro: false, speed: 1.0, allowCallbacks: true });
 
   rig.matrixAutoUpdate = false;
   renderer.compile(scene, camera);
@@ -1631,14 +2054,16 @@ export async function mount(root, opts) {
       startEntrance();
     },
     skipEntrance() {
+      entranceWasSkipped = true;
       mode = 'hidden';
       enteredFired = true;
       opts.onEntered?.();
     },
-    leave() { mirrored = true; mode = 'idle'; },
-    returnMirrored() { mirrored = true; mode = 'idle'; },
+    leave() { mirrored = true; mode = 'idle'; abortMotion(); },
+    returnMirrored() { mirrored = true; mode = 'idle'; abortMotion(); },
     home() { mirrored = false; mode = 'idle'; },
-    scene, camera, renderer, bones: rawBones, BONES, POSES, ENTRANCE, GLOW_PARTS, CORE, CORE_ENABLED,
+    scene, camera, renderer, bones: rawBones, BONES, POSES, ENTRANCE, GLOW_PARTS, CORE, CORE_ENABLED, MOTIONS,
+    triggerMotion, abortMotion, playEntrance,
     model, rim, key, hemi, bloom, grade, back, sparks, composer, resize, pose,
     replay: startEntrance,
     pause() { paused = true; },
